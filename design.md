@@ -98,6 +98,13 @@ rear-guard/
 - 開発時：Vite（:5173）が `/api` をPerl（:3000）へプロキシ
 - 本番：`npm run build` 後、Perlが dist/ と /api を同一オリジンで配信
 
+開発環境の立ち上げ
+npm install          # 初回だけ。依存を入れる
+perl api/server.pl   # ターミナル1：Perl API（:3000）
+npm run dev          # ターミナル2：フロント（http://localhost:5173）
+本番形は npm run build の後、perl api/server.pl だけで画面とAPIが両方出る（:3000）。
+環境構築の詳細は SETUP.md。
+
 ### 境界の決まり
 
 - Three.jsの部屋と展示物はReactの外（素のTS）に置く。Reactは放送・プレート・ボタン・画面切り替えだけ持つ。展示物の中にReactを混ぜない

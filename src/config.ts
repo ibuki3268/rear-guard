@@ -70,7 +70,8 @@ export function loadConfig(search: string): Readonly<Config> {
   const params = new URLSearchParams(search)
 
   for (const [key, raw] of params) {
-    const setNumber = numberKeys[key]
+    // 継承プロパティ（__proto__ / constructor 等）を setter と取り違えない
+    const setNumber = Object.hasOwn(numberKeys, key) ? numberKeys[key] : undefined
     if (setNumber) {
       const value = Number(raw)
       if (raw.trim() === '' || !Number.isFinite(value)) {

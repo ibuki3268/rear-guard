@@ -32,7 +32,11 @@ export function createEventBus<E extends object>(
   return {
     on,
     once(type, handler) {
+      // 写し済みの一覧や再帰 emit から2回呼ばれないよう、登録ごとに発火済みを持つ
+      let fired = false
       const off = on(type, (payload) => {
+        if (fired) return
+        fired = true
         off()
         handler(payload)
       })

@@ -86,6 +86,11 @@ export function loadConfig(search: string): Readonly<Config> {
         console.warn(`[config] ${key}=${raw} は数値でないため無視`)
         continue
       }
+      // 時定数は負だと追従が発散する。0 は「即追従」として許す
+      if (key === 'followTau' && value < 0) {
+        console.warn(`[config] ${key}=${raw} は負のため無視`)
+        continue
+      }
       setNumber(config, value)
     } else if (key === 'degrade') {
       const steps = raw.split(',').map((s) => s.trim())

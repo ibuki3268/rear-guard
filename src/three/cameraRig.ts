@@ -111,7 +111,8 @@ export function createCameraRig(
         tauMs = look.followTauMs
       }
 
-      const a = 1 - Math.exp((-dt * 1000) / tauMs)
+      // 時定数 0 以下は即追従。0/0 で NaN にならないよう別扱いし、a は [0, 1] に収めて行き過ぎ・発散を防ぐ
+      const a = tauMs > 0 ? Math.min(1, Math.max(0, 1 - Math.exp((-dt * 1000) / tauMs))) : 1
       cur.yaw = approach(cur.yaw, yaw, a)
       cur.pitch = approach(cur.pitch, pitch, a)
       cur.x = approach(cur.x, x, a)

@@ -1,0 +1,265 @@
+// 部屋シェル（B1）。幅16m × 奥行き11m × 高さ5m。
+// 柱4本・梁・天窓・アーチ窓（右壁）・扉（奥壁）・腰壁と廻り縁・絨毯。
+// 色と粗さは仮。手続きテクスチャ（B3）とマテリアルパレット（B4）で差し替える。
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+export const ROOM = { width: 16, depth: 11, height: 5 } as const
+
+const HW = ROOM.width / 2
+const HD = ROOM.depth / 2
+const H = ROOM.height
+
+/** 柱の位置（x, z）。手前の列は展示物を半分隠す「覗く」角度を作る */
+export const PILLARS: readonly (readonly [number, number])[] = [
+  [-4.6, -2.6],
+  [4.6, -2.6],
+  [-4.6, 1.6],
+  [4.6, 1.6],
+]
+
+export interface Room {
+  readonly object: THREE.Group
+  /** クリックを遮る物（柱など）。この向こうの展示物は触れない */
+  readonly occluders: readonly THREE.Object3D[]
+  dispose(): void
+}
+
+export function createRoom(): Room {
+  const group = new THREE.Group()
+  group.name = 'room'
+  const occluders: THREE.Object3D[] = []
+
+  const std = (color: number, roughness: number, metalness = 0) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness })
+  const glow = (color: number, intensity: number) =>
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: color,
+      emissiveIntensity: intensity,
+      roughness: 0.2,
+    })
+
+  const mat = {
+    plaster: std(0xd8c9ae, 0.92),
+    ceiling: std(0xcdc2ac, 0.95),
+    floor: std(0x6a4e38, 0.72),
+    wainscot: std(0x5c4130, 0.66),
+    woodDark: std(0x3f2a1d, 0.55),
+    stone: std(0xddd5c5, 0.8),
+    stoneTrim: std(0xc8beab, 0.7),
+    carpet: std(0x7a1e22, 1),
+    carpetEdge: std(0x8a6a2e, 0.85),
+    brass: std(0xb08a3e, 0.35, 0.6),
+    windowGlass: glow(0xdfeaff, 1.4),
+    skylightGlass: glow(0xeef4ff, 1.6),
+    transom: glow(0xffe2b0, 0.8),
+  }
+
+  const mesh = (
+    parent: THREE.Object3D,
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+  ): THREE.Mesh => {
+    const m = new THREE.Mesh(geometry, material)
+    m.position.set(x, y, z)
+    parent.add(m)
+    return m
+  }
+  const rbox = (w: number, h: number, d: number, r = 0.02) =>
+    new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2))
+
+  // ---- 床・天井・絨毯 ------------------------------------------------------
+
+  const floor = mesh(group, new THREE.PlaneGeometry(ROOM.width, ROOM.depth), mat.floor, 0, 0, 0)
+  floor.rotation.x = -Math.PI / 2
+
+  const ceiling = mesh(group, new THREE.PlaneGeometry(ROOM.width, ROOM.depth), mat.ceiling, 0, H, 0)
+  ceiling.rotation.x = Math.PI / 2
+
+  // 中央の絨毯。縁は一回り大きい金茶の板を下に敷いて見せる
+  mesh(group, new THREE.BoxGeometry(2.8, 0.012, 8.7), mat.carpetEdge, 0, 0.006, 0.6)
+  mesh(group, new THREE.BoxGeometry(2.6, 0.016, 8.5), mat.carpet, 0, 0.008, 0.6)
+
+  // ---- 壁 -------------------------------------------------------------------
+  // 壁ごとにローカル座標を持つ。原点は壁の中央下端、ローカル +z が部屋の内側、+y が上
+
+  const walls = {
+    back: wall(0, -HD, 0, ROOM.width),
+    front: wall(0, HD, Math.PI, ROOM.width),
+    left: wall(-HW, 0, Math.PI / 2, ROOM.depth),
+    right: wall(HW, 0, -Math.PI / 2, ROOM.depth),
+  }
+
+  function wall(x: number, z: number, rotY: number, length: number): THREE.Group {
+    const g = new THREE.Group()
+    g.position.set(x, 0, z)
+    g.rotation.y = rotY
+    group.add(g)
+
+    mesh(g, new THREE.PlaneGeometry(length, H), mat.plaster, 0, H / 2, 0)
+    // 腰壁・笠木・巾木・廻り縁
+    mesh(g, new THREE.BoxGeometry(length, 1.0, 0.04), mat.wainscot, 0, 0.5, 0.02)
+    mesh(g, rbox(length, 0.07, 0.07), mat.woodDark, 0, 1.0, 0.04)
+    mesh(g, rbox(length, 0.16, 0.06), mat.woodDark, 0, 0.08, 0.03)
+    mesh(g, rbox(length, 0.2, 0.16, 0.03), mat.stoneTrim, 0, H - 0.1, 0.08)
+    return g
+  }
+
+  // ---- アーチ窓（右壁）。水槽を窓の間に置いて窓光を受けさせる ------------------
+
+  // 右壁のローカル x はワールドの +z 方向
+  for (const worldZ of [-3.4, 2.4]) archWindow(walls.right, worldZ)
+
+  function archWindow(parent: THREE.Object3D, cx: number): void {
+    const w = 1.4
+    const rectH = 1.8
+    const g = new THREE.Group()
+    g.position.set(cx, 1.2, 0)
+    parent.add(g)
+
+    mesh(g, new THREE.ShapeGeometry(archShape(w, rectH), 32), mat.windowGlass, 0, 0, 0.015)
+    mesh(g, archFrame(w, rectH, 0.14, 0.1), mat.stone, 0, 0, 0)
+    // 桟（縦1・横2）
+    const top = rectH + w / 2
+    mesh(g, new THREE.BoxGeometry(0.045, top, 0.05), mat.woodDark, 0, top / 2, 0.04)
+    mesh(g, new THREE.BoxGeometry(w, 0.045, 0.05), mat.woodDark, 0, rectH * 0.5, 0.04)
+    mesh(g, new THREE.BoxGeometry(w, 0.045, 0.05), mat.woodDark, 0, rectH, 0.04)
+    // 窓台
+    mesh(g, rbox(w + 0.44, 0.08, 0.24), mat.stoneTrim, 0, -0.18, 0.1)
+  }
+
+  // ---- 扉（奥壁中央）。両開きの木扉＋半円の明かり取り -------------------------
+
+  {
+    const w = 1.9
+    const rectH = 2.4
+    const g = walls.back
+    mesh(g, archFrame(w, rectH, 0.18, 0.14), mat.stone, 0, 0, 0)
+    for (const side of [-1, 1]) {
+      const lx = side * (w / 4)
+      mesh(g, rbox(w / 2 - 0.02, rectH - 0.02, 0.07), mat.woodDark, lx, rectH / 2, 0.05)
+      for (const py of [0.7, 1.7]) {
+        mesh(g, rbox(w / 2 - 0.34, 0.8, 0.03, 0.01), mat.wainscot, lx, py, 0.095)
+      }
+      mesh(g, new THREE.SphereGeometry(0.035, 16, 12), mat.brass, side * 0.09, 1.1, 0.12)
+    }
+    const transom = mesh(g, new THREE.CircleGeometry(w / 2, 32, 0, Math.PI), mat.transom, 0, rectH, 0.02)
+    transom.name = 'transom'
+  }
+
+  // ---- 柱と梁 ------------------------------------------------------------------
+
+  const beamH = 0.45
+  const beamBottom = H - beamH
+  const pillarParts: [THREE.BufferGeometry, THREE.Material, number][] = (() => {
+    const plinthH = 0.16
+    const baseH = 0.14
+    const abacusH = 0.14
+    const capitalH = 0.2
+    const shaftBottom = plinthH + baseH
+    const capitalBottom = beamBottom - abacusH - capitalH
+    const shaftH = capitalBottom - shaftBottom
+    return [
+      [rbox(0.78, plinthH, 0.78), mat.stoneTrim, plinthH / 2],
+      [new THREE.CylinderGeometry(0.34, 0.4, baseH, 48), mat.stone, plinthH + baseH / 2],
+      // わずかに上すぼまり（エンタシス風）
+      [new THREE.CylinderGeometry(0.27, 0.3, shaftH, 48), mat.stone, shaftBottom + shaftH / 2],
+      [new THREE.CylinderGeometry(0.4, 0.28, capitalH, 48), mat.stone, capitalBottom + capitalH / 2],
+      [rbox(0.82, abacusH, 0.82), mat.stoneTrim, beamBottom - abacusH / 2],
+    ]
+  })()
+
+  for (const [x, z] of PILLARS) {
+    const pillar = new THREE.Group()
+    pillar.name = 'pillar'
+    pillar.position.set(x, 0, z)
+    for (const [geometry, material, y] of pillarParts) mesh(pillar, geometry, material, 0, y, 0)
+    group.add(pillar)
+    occluders.push(pillar)
+  }
+
+  // 柱の列に沿って横梁、柱の上を前後に通る縦梁（格天井の骨組み）
+  const zRows = [...new Set(PILLARS.map(([, z]) => z))]
+  const xCols = [...new Set(PILLARS.map(([x]) => x))]
+  const beamX = rbox(ROOM.width, beamH, 0.38, 0.03)
+  for (const z of zRows) mesh(group, beamX, mat.woodDark, 0, H - beamH / 2, z)
+  const beamZ = rbox(0.34, beamH * 0.8, ROOM.depth, 0.03)
+  for (const x of xCols) mesh(group, beamZ, mat.woodDark, x, H - (beamH * 0.8) / 2, 0)
+
+  // ---- 天窓（梁の間、中央） ----------------------------------------------------
+
+  {
+    const w = 4.2
+    const d = 2.8
+    const cz = (zRows[0] + zRows[1]) / 2
+    const glass = mesh(group, new THREE.PlaneGeometry(w, d), mat.skylightGlass, 0, H - 0.01, cz)
+    glass.rotation.x = Math.PI / 2
+    const t = 0.16
+    const depth = 0.26
+    const y = H - depth / 2
+    const longSide = rbox(w + t * 2, depth, t)
+    const shortSide = rbox(t, depth, d)
+    mesh(group, longSide, mat.stoneTrim, 0, y, cz - d / 2 - t / 2)
+    mesh(group, longSide, mat.stoneTrim, 0, y, cz + d / 2 + t / 2)
+    mesh(group, shortSide, mat.stoneTrim, -w / 2 - t / 2, y, cz)
+    mesh(group, shortSide, mat.stoneTrim, w / 2 + t / 2, y, cz)
+    const barX = new THREE.BoxGeometry(w, 0.05, 0.05)
+    const barZ = new THREE.BoxGeometry(0.05, 0.05, d)
+    for (const k of [-1, 1]) mesh(group, barX, mat.woodDark, 0, H - 0.04, cz + (k * d) / 6)
+    for (const k of [-1, 0, 1]) mesh(group, barZ, mat.woodDark, (k * w) / 4, H - 0.04, cz)
+  }
+
+  // ---- 仮の照明（B6 で台座スポット・光の筋・接地影に差し替える） ---------------------
+  // 暗くならないことを最優先に、全体を明るめに当てる
+
+  group.add(new THREE.HemisphereLight(0xfff3e0, 0x6b5442, 1.6))
+  const windowLight = new THREE.DirectionalLight(0xfff0d8, 1.8)
+  windowLight.position.set(12, 7, -0.5)
+  group.add(windowLight, windowLight.target)
+  const skyLight = new THREE.DirectionalLight(0xe8f0ff, 0.8)
+  skyLight.position.set(0, 10, -0.5)
+  group.add(skyLight, skyLight.target)
+
+  return {
+    object: group,
+    occluders,
+    dispose() {
+      const geometries = new Set<THREE.BufferGeometry>()
+      group.traverse((o) => {
+        if (o instanceof THREE.Mesh) geometries.add(o.geometry)
+      })
+      for (const g of geometries) g.dispose()
+      for (const m of Object.values(mat)) m.dispose()
+    },
+  }
+}
+
+/** 下端 y0 から高さ h の長方形の上に半円を載せたアーチ形 */
+function archShape(w: number, h: number, y0 = 0): THREE.Shape {
+  const s = new THREE.Shape()
+  s.moveTo(-w / 2, y0)
+  s.lineTo(w / 2, y0)
+  s.lineTo(w / 2, h)
+  s.absarc(0, h, w / 2, 0, Math.PI, false)
+  s.lineTo(-w / 2, y0)
+  return s
+}
+
+/** アーチの枠。幅 w の開口の外側に太さ t の縁を、奥行き depth で押し出す（面取り付き） */
+function archFrame(w: number, h: number, t: number, depth: number): THREE.ExtrudeGeometry {
+  const outer = archShape(w + t * 2, h, -t)
+  const hole = new THREE.Path(archShape(w, h).getPoints(32).reverse())
+  outer.holes.push(hole)
+  return new THREE.ExtrudeGeometry(outer, {
+    depth,
+    curveSegments: 32,
+    bevelEnabled: true,
+    bevelSize: 0.015,
+    bevelThickness: 0.015,
+    bevelSegments: 2,
+  })
+}

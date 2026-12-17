@@ -14,6 +14,10 @@ export interface Config {
     pitchMaxDeg: number
     /** 視差の横移動 ±m */
     dollyM: number
+    /** 前後の移動 ±m（ポインタ上部で近づき、下部で引く） */
+    forwardM: number
+    /** ATTRACT で見回す ±度 */
+    attractYawDeg: number
     /** 追従の時定数 ms（指数減衰） */
     followTauMs: number
   }
@@ -31,10 +35,12 @@ export interface Config {
 export const defaultConfig: Readonly<Config> = {
   exposure: 1.2,
   look: {
-    yawDeg: 35,
+    yawDeg: 45,
     pitchMinDeg: -12,
     pitchMaxDeg: 18,
     dollyM: 0.6,
+    forwardM: 0.7,
+    attractYawDeg: 30,
     followTauMs: 120,
   },
   degradeOrder: ['postprocess', 'shadows', 'particles', 'resolution'],
@@ -55,6 +61,8 @@ const numberKeys: Record<string, NumberSetter> = {
   pitchMin: (c, v) => (c.look.pitchMinDeg = v),
   pitchMax: (c, v) => (c.look.pitchMaxDeg = v),
   dolly: (c, v) => (c.look.dollyM = v),
+  forward: (c, v) => (c.look.forwardM = v),
+  attractYaw: (c, v) => (c.look.attractYawDeg = v),
   followTau: (c, v) => (c.look.followTauMs = v),
   idleReset: (c, v) => (c.idleResetMs = v),
   apiTimeout: (c, v) => (c.apiTimeoutMs = v),
@@ -76,6 +84,11 @@ export function loadConfig(search: string): Readonly<Config> {
       const value = Number(raw)
       if (raw.trim() === '' || !Number.isFinite(value)) {
         console.warn(`[config] ${key}=${raw} は数値でないため無視`)
+        continue
+      }
+      // 時定数は負だと追従が発散する。0 は「即追従」として許す
+      if (key === 'followTau' && value < 0) {
+        console.warn(`[config] ${key}=${raw} は負のため無視`)
         continue
       }
       setNumber(config, value)

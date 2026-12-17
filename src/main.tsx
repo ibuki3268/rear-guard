@@ -14,6 +14,9 @@ import type {
 } from './contracts'
 import { createEventBus } from './events'
 import { Overlay } from './Overlay'
+import { createCameraRig } from './three/cameraRig'
+import { createPointerInput } from './three/input'
+import { createRoom } from './three/room'
 
 // ---- 注入するもの ----------------------------------------------------------
 
@@ -64,20 +67,13 @@ const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x2a2622)
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100)
-camera.position.set(0, 1.6, 6)
-camera.lookAt(0, 0.8, 0)
 
-scene.add(new THREE.HemisphereLight(0xfff4e0, 0x403830, 1.5))
-const sun = new THREE.DirectionalLight(0xffffff, 2)
-sun.position.set(3, 6, 4)
-scene.add(sun)
+const room = createRoom()
+scene.add(room.object)
 
-const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(16, 11),
-  new THREE.MeshStandardMaterial({ color: 0x5a4a3c, roughness: 0.9 }),
-)
-floor.rotation.x = -Math.PI / 2
-scene.add(floor)
+const rig = createCameraRig(camera, config, rng)
+// 状態遷移（A4）ができるまでは PLAY のまま。A4 が mode:changed を出せば追従する
+events.on('mode:changed', ({ to }) => rig.setMode(to))
 
 /** 仮の展示物。本物ができたら src/exhibits/ の実装に差し替える */
 function createPlaceholderExhibit(
@@ -116,12 +112,36 @@ function createPlaceholderExhibit(
   }
 }
 
+// 配置は design.md §3：奥壁に壺、左壁に絵画、中央手前に像
 const exhibits: Exhibit[] = [
-  createPlaceholderExhibit('vase', 0xc8553d, new THREE.Vector3(-2, 0, 0), ctx),
-  createPlaceholderExhibit('statue', 0xe0d6c3, new THREE.Vector3(0, 0, 0.5), ctx),
-  createPlaceholderExhibit('painting', 0x3d7ac8, new THREE.Vector3(2, 0, 0), ctx),
+  createPlaceholderExhibit('vase', 0xc8553d, new THREE.Vector3(-3.5, 0, -4.4), ctx),
+  createPlaceholderExhibit('statue', 0xe0d6c3, new THREE.Vector3(0, 0, 0.8), ctx),
+  createPlaceholderExhibit('painting', 0x3d7ac8, new THREE.Vector3(-7.2, 0, -0.6), ctx),
 ]
 for (const exhibit of exhibits) scene.add(exhibit.object)
+
+// 触ったとき：回数を数え、カメラが寄って揺れ、展示物が反応し、イベントを流す
+const touchCounts = new Map<ExhibitId, number>()
+const focusBox = new THREE.Box3()
+const input = createPointerInput({
+  element: renderer.domElement,
+  camera,
+  clock,
+  exhibits,
+  occluders: room.occluders,
+  onPick(exhibit) {
+    const count = (touchCounts.get(exhibit.id) ?? 0) + 1
+    touchCounts.set(exhibit.id, count)
+    rig.focus(focusBox.setFromObject(exhibit.object).getCenter(new THREE.Vector3()))
+    rig.shake(0.6)
+    try {
+      exhibit.touch(count)
+    } catch (error) {
+      console.error(`[touch] ${exhibit.id} touch failed`, error)
+    }
+    events.emit('exhibit:touched', { id: exhibit.id, count, at: clock.now() })
+  },
+})
 
 function resize(): void {
   const w = window.innerWidth
@@ -142,6 +162,8 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min((now - last) / 1000, 0.1)
   const elapsed = (now - start) / 1000
   last = now
+  input.update()
+  rig.update(dt, elapsed, input.pointer)
   for (const exhibit of exhibits) {
     try {
       exhibit.update(dt, elapsed)

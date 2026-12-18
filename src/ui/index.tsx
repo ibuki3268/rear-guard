@@ -1,0 +1,17 @@
+// React の画面のまとめ役。放送・進捗・結果などの部品をここで並べる。
+// Three.js には触らず、イベントだけを見る。
+//
+// main.tsx からの使い方:
+//   <Ui bus={events} clock={clock} debug={config.debug} />
+import type { Clock, GameEventBus } from '../contracts'
+import { Broadcast } from './Broadcast'
+import { DevPanel } from './DevPanel'
+
+export function Ui({ bus, clock, debug }: { bus: GameEventBus; clock: Clock; debug: boolean }) {
+  return (
+    <>
+      <Broadcast bus={bus} />
+      {debug && <DevPanel bus={bus} clock={clock} />}
+    </>
+  )
+}

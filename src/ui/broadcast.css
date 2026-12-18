@@ -1,0 +1,134 @@
+/* 館内放送の字幕。怒り段階（data-anger 0〜3）で荒れていく */
+
+.bc-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8%;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.bc {
+  max-width: min(80vw, 900px);
+  padding: 12px 32px 16px;
+  background: rgba(20, 15, 10, 0.8);
+  border-top: 2px solid #b08a3e;
+  border-bottom: 1px solid rgba(176, 138, 62, 0.4);
+  color: #f4ead6;
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  font-size: clamp(18px, 2.4vw, 30px);
+  line-height: 1.5;
+  text-align: center;
+  text-shadow: 0 2px 6px #000;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  animation: bc-in 0.35s ease-out;
+}
+
+.bc-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.5em;
+  letter-spacing: 0.3em;
+  color: #c9b48a;
+}
+
+.bc-text {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* 1：少し苛立つ。縁が熱を帯びる */
+.bc[data-anger='1'] {
+  border-top-color: #d9a23a;
+}
+
+/* 2：怒っている。赤い縁、太字、一度だけ震える */
+.bc[data-anger='2'] {
+  border-top: 3px solid #c8402e;
+  border-bottom-color: rgba(200, 64, 46, 0.6);
+  color: #fff0e6;
+  font-weight: 700;
+  animation:
+    bc-in 0.25s ease-out,
+    bc-shake 0.4s ease-in-out 0.25s 2;
+}
+.bc[data-anger='2'] .bc-label {
+  color: #ff8a70;
+}
+
+/* 3：激怒。叩きつけるように出て、震え続ける */
+.bc[data-anger='3'] {
+  background: rgba(70, 6, 6, 0.88);
+  border: 3px solid #ff4a33;
+  color: #fff;
+  font-size: clamp(22px, 3.2vw, 40px);
+  font-weight: 900;
+  animation:
+    bc-slam 0.2s cubic-bezier(0.2, 1.6, 0.4, 1),
+    bc-shake 0.3s linear 0.2s infinite;
+}
+.bc[data-anger='3'] .bc-label {
+  color: #ffd24a;
+}
+
+/* 消えるとき。怒り段階のアニメーションより後に書いて上書きする */
+.bc.bc-leaving {
+  animation: bc-out 0.4s ease-in forwards;
+}
+
+@keyframes bc-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bc-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes bc-slam {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bc-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translate(-3px, 1px) rotate(-0.4deg);
+  }
+  75% {
+    transform: translate(3px, -1px) rotate(0.4deg);
+  }
+}
+
+/* 動きを減らす設定の人には、揺れと出入りの動きを出さない */
+@media (prefers-reduced-motion: reduce) {
+  .bc,
+  .bc[data-anger='2'],
+  .bc[data-anger='3'],
+  .bc.bc-leaving {
+    animation: none;
+  }
+}

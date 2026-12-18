@@ -61,18 +61,10 @@ export function createSound({ rng }: { rng: Rng }): Sound {
     const compressor = c.createDynamicsCompressor()
     gain.connect(compressor).connect(c.destination)
 
-    // ノイズは最初に1回だけ作り、毎回ちがう位置から切り出して使う。
-    // 共有の rng を数万回進めると他の乱数の並びがずれるので、rng からは種を1つだけもらい、
-    // 中身はこの場の小さな乱数（xorshift32）で埋める
+    // ノイズは最初に1回だけ作り、毎回ちがう位置から切り出して使う
     const buffer = c.createBuffer(1, Math.floor(c.sampleRate * NOISE_SEC), c.sampleRate)
     const data = buffer.getChannelData(0)
-    let s = Math.floor(rng.next() * 0xffffffff) >>> 0 || 1
-    for (let i = 0; i < data.length; i++) {
-      s ^= s << 13
-      s ^= s >>> 17
-      s ^= s << 5
-      data[i] = (s >>> 0) / 0x100000000 * 2 - 1
-    }
+    for (let i = 0; i < data.length; i++) data[i] = rng.next() * 2 - 1
 
     ctx = c
     master = gain

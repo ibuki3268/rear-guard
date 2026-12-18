@@ -31,8 +31,27 @@ export interface Effects {
 /** locate が無い・位置が分からないときに粉を出す位置（部屋の中央、腰の高さ） */
 const FALLBACK_ORIGIN = new THREE.Vector3(0, 1.0, 0)
 
+/**
+ * 共有の rng から種を1つだけもらい、エフェクト専用の乱数を作る（mulberry32）。
+ * エフェクトが何回乱数を使うかは、音の鳴り終わり（実時間）や粒子のオン・オフで変わる。
+ * 共有の rng を直接使うと、他の人の乱数の並びがそれに引きずられて再現できなくなる。
+ */
+function forkRng(rng: Rng): Rng {
+  let s = Math.floor(rng.next() * 0x100000000) >>> 0
+  return {
+    next() {
+      s = (s + 0x6d2b79f5) >>> 0
+      let t = s
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    },
+  }
+}
+
 export function createEffects(options: EffectsOptions): Effects {
-  const { parent, events, rng, locate } = options
+  const { parent, events, locate } = options
+  const rng = forkRng(options.rng)
   let particlesOn = options.particles ?? true
   let disposed = false
 

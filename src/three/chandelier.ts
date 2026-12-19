@@ -1,4 +1,4 @@
-// シャンデリア。参考：アール・デコのガラスのシャンデリア（すりガラスの葉が段々に重なり、上に小さな灯りが並ぶ）。
+// シャンデリア。真鍮の枠に、ガラスのシャンデリア（すりガラスの葉が段々に重なり、上に小さな灯りが並ぶ）。
 // 天井には、円を段々に重ねた飾り（メダリオン）を付ける。
 // 葉・灯りは同じ形の繰り返しなので、まとめて1回で描く（InstancedMesh）。光源は暖かい点光源を1つだけ。
 import * as THREE from 'three'
@@ -6,7 +6,7 @@ import * as THREE from 'three'
 /** 天井から吊り下げる長さ m（天井から一番下の飾りまで） */
 const DROP = 1.75
 /** 灯りの強さ（カンデラ）と届く距離 */
-const LIGHT_INTENSITY = 7
+const LIGHT_INTENSITY = 4
 const LIGHT_DISTANCE = 9
 const LIGHT_COLOR = 0xffdcae
 
@@ -38,7 +38,7 @@ export function createChandelier(position: THREE.Vector3): Chandelier {
 
   const mat = {
     // 映す景色（環境マップ）が無いので、金属の度合いを抑えて黒くならないようにする
-    chrome: new THREE.MeshStandardMaterial({ color: 0xc9b98f, roughness: 0.3, metalness: 0.45 }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xb8913f, roughness: 0.3, metalness: 0.5 }),
     // すりガラス：自分でもほんのり光り、少し透ける
     glass: new THREE.MeshStandardMaterial({
       color: 0xe8e2d6,
@@ -57,7 +57,7 @@ export function createChandelier(position: THREE.Vector3): Chandelier {
       roughness: 0.3,
       side: THREE.DoubleSide,
     }),
-    medallion: new THREE.MeshStandardMaterial({ color: 0xd9cfba, roughness: 0.9 }),
+    medallion: new THREE.MeshStandardMaterial({ color: 0x6a4a22, roughness: 0.5, metalness: 0.4 }),
   }
 
   // ---- 天井のメダリオン：円を段々に重ねる ----

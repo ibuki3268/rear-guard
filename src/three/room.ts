@@ -1,14 +1,21 @@
 // 部屋シェル（B1）。幅16m × 奥行き11m × 高さ5m。
 // 柱4本・梁・天窓・アーチ窓（右壁）・扉（奥壁）・絨毯・シャンデリア。
-// 内装はアール・デコの洋館の広間を参考にしている：木の格子の腰壁と付け柱、灰緑の浮き彫りの帯、
-// クリーム色の天井と間接照明、明るい石の床、深紅のカーペット（壁の飾りは interior.ts）。
+// 内装はクラシックなホテルのラウンジを参考にしている：濃いマホガニーの板張りと金の縁取り、金の額縁の飾りパネル、
+// 暗い木と金の格天井、部屋いっぱいの深紅のカーペット、壁の燭台とテーブルランプ（壁の飾りは interior.ts、ランプは lamps.ts）。
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { ExhibitId } from '../contracts'
 import { createChandelier } from './chandelier'
 import { createInterior, type WallOpening } from './interior'
+import { createLamps } from './lamps'
 import { createLighting, type SpotPlacement, type WindowOpening } from './lighting'
-import { createCarpetTexture, createStoneFloorTexture, STONE_TILE } from './textures'
+import {
+  COFFER_TILE,
+  createCarpetTexture,
+  createCofferTexture,
+  createFloorCarpetTexture,
+  FLOOR_CARPET_TILE,
+} from './textures'
 
 export const ROOM = { width: 16, depth: 11, height: 5 } as const
 
@@ -76,6 +83,17 @@ const DOOR = { width: 1.9, rectH: 2.4, frame: 0.18 } as const
 /** シャンデリアの吊り元。扉の手前、奥の柱の列との間の天井（中央は天窓なので避ける） */
 const CHANDELIER_AT = new THREE.Vector3(0, ROOM.height, -3.7)
 
+/**
+ * テーブルランプの置き場所 (x, z)。部屋の四隅寄り。
+ * 手前の立ち位置 (0, 4.4) から展示物を見る線をさえぎらず、窓の光の筋にもかからない所
+ */
+const LAMP_AT: readonly (readonly [number, number])[] = [
+  [-6.6, -4.5],
+  [6.2, -4.9],
+  [-7.0, 3.4],
+  [7.0, 3.9],
+]
+
 export interface Room {
   readonly object: THREE.Group
   /** クリックを遮る物（柱など）。この向こうの展示物は触れない */
@@ -98,19 +116,30 @@ export function createRoom(): Room {
       roughness: 0.2,
     })
 
-  const floorTexture = createStoneFloorTexture()
-  floorTexture.repeat.set(ROOM.width / (STONE_TILE * 2), ROOM.depth / (STONE_TILE * 2))
+  const floorTexture = createFloorCarpetTexture()
+  floorTexture.repeat.set(ROOM.width / FLOOR_CARPET_TILE, ROOM.depth / FLOOR_CARPET_TILE)
   const carpetTexture = createCarpetTexture()
+  const cofferTexture = createCofferTexture()
+  cofferTexture.repeat.set(ROOM.width / COFFER_TILE, ROOM.depth / COFFER_TILE)
 
   const mat = {
-    plaster: std(0xe8dcc4, 0.92),
-    ceiling: std(0xefe5d0, 0.95),
-    ceilingTrim: std(0xe6dbc4, 0.85),
-    floor: new THREE.MeshStandardMaterial({ map: floorTexture, roughness: 0.42 }),
-    wainscot: std(0x5c4130, 0.66),
-    woodDark: std(0x3f2a1d, 0.55),
-    stone: std(0xddd5c5, 0.8),
-    stoneTrim: std(0xc8beab, 0.7),
+    plaster: std(0x3e2216, 0.7),
+    ceiling: new THREE.MeshStandardMaterial({ map: cofferTexture, bumpMap: cofferTexture, bumpScale: 2, roughness: 0.6 }),
+    ceilingTrim: std(0x3a1d10, 0.5),
+    // 部屋いっぱいのカーペット（毛足の光沢つき）
+    floor: new THREE.MeshPhysicalMaterial({
+      map: floorTexture,
+      bumpMap: floorTexture,
+      bumpScale: 1,
+      roughness: 0.95,
+      sheen: 0.6,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color(0x902030),
+    }),
+    wainscot: std(0x5a2a16, 0.5),
+    woodDark: std(0x2e160c, 0.5),
+    mahogany: std(0x7a3a20, 0.38),
+    gilt: std(0xb08a3e, 0.32, 0.55),
     // ベルベットのような毛足：見る角度で縁が赤く光る（sheen）。模様の明暗を凹凸にも使う
     carpet: new THREE.MeshPhysicalMaterial({
       map: carpetTexture,
@@ -191,14 +220,14 @@ export function createRoom(): Room {
     parent.add(g)
 
     mesh(g, new THREE.ShapeGeometry(archShape(w, rectH), 32), mat.windowGlass, 0, 0, 0.015)
-    mesh(g, archFrame(w, rectH, 0.14, 0.1), mat.stone, 0, 0, 0)
+    mesh(g, archFrame(w, rectH, 0.14, 0.1), mat.mahogany, 0, 0, 0)
     // 桟（縦1・横2）
     const top = rectH + w / 2
     mesh(g, new THREE.BoxGeometry(0.045, top, 0.05), mat.woodDark, 0, top / 2, 0.04)
     mesh(g, new THREE.BoxGeometry(w, 0.045, 0.05), mat.woodDark, 0, rectH * 0.5, 0.04)
     mesh(g, new THREE.BoxGeometry(w, 0.045, 0.05), mat.woodDark, 0, rectH, 0.04)
     // 窓台
-    mesh(g, rbox(w + 0.44, 0.08, 0.24), mat.stoneTrim, 0, -0.18, 0.1)
+    mesh(g, rbox(w + 0.44, 0.08, 0.24), mat.gilt, 0, -0.18, 0.1)
   }
 
   // ---- 扉（奥壁中央）。両開きの木扉＋半円の明かり取り -------------------------
@@ -207,7 +236,7 @@ export function createRoom(): Room {
     const w = DOOR.width
     const rectH = DOOR.rectH
     const g = walls.back
-    mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), mat.stone, 0, 0, 0)
+    mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), mat.mahogany, 0, 0, 0)
     for (const side of [-1, 1]) {
       const lx = side * (w / 4)
       mesh(g, rbox(w / 2 - 0.02, rectH - 0.02, 0.07), mat.woodDark, lx, rectH / 2, 0.05)
@@ -233,12 +262,12 @@ export function createRoom(): Room {
     const capitalBottom = beamBottom - abacusH - capitalH
     const shaftH = capitalBottom - shaftBottom
     return [
-      [rbox(0.78, plinthH, 0.78), mat.stoneTrim, plinthH / 2],
-      [new THREE.CylinderGeometry(0.34, 0.4, baseH, 48), mat.stone, plinthH + baseH / 2],
+      [rbox(0.78, plinthH, 0.78), mat.gilt, plinthH / 2],
+      [new THREE.CylinderGeometry(0.34, 0.4, baseH, 48), mat.mahogany, plinthH + baseH / 2],
       // わずかに上すぼまり（エンタシス風）
-      [new THREE.CylinderGeometry(0.27, 0.3, shaftH, 48), mat.stone, shaftBottom + shaftH / 2],
-      [new THREE.CylinderGeometry(0.4, 0.28, capitalH, 48), mat.stone, capitalBottom + capitalH / 2],
-      [rbox(0.82, abacusH, 0.82), mat.stoneTrim, beamBottom - abacusH / 2],
+      [new THREE.CylinderGeometry(0.27, 0.3, shaftH, 48), mat.mahogany, shaftBottom + shaftH / 2],
+      [new THREE.CylinderGeometry(0.4, 0.28, capitalH, 48), mat.mahogany, capitalBottom + capitalH / 2],
+      [rbox(0.82, abacusH, 0.82), mat.gilt, beamBottom - abacusH / 2],
     ]
   })()
 
@@ -272,10 +301,10 @@ export function createRoom(): Room {
     const y = H - depth / 2
     const longSide = rbox(w + t * 2, depth, t)
     const shortSide = rbox(t, depth, d)
-    mesh(group, longSide, mat.stoneTrim, 0, y, cz - d / 2 - t / 2)
-    mesh(group, longSide, mat.stoneTrim, 0, y, cz + d / 2 + t / 2)
-    mesh(group, shortSide, mat.stoneTrim, -w / 2 - t / 2, y, cz)
-    mesh(group, shortSide, mat.stoneTrim, w / 2 + t / 2, y, cz)
+    mesh(group, longSide, mat.gilt, 0, y, cz - d / 2 - t / 2)
+    mesh(group, longSide, mat.gilt, 0, y, cz + d / 2 + t / 2)
+    mesh(group, shortSide, mat.gilt, -w / 2 - t / 2, y, cz)
+    mesh(group, shortSide, mat.gilt, w / 2 + t / 2, y, cz)
     const barX = new THREE.BoxGeometry(w, 0.05, 0.05)
     const barZ = new THREE.BoxGeometry(0.05, 0.05, d)
     for (const k of [-1, 1]) mesh(group, barX, mat.ceilingTrim, 0, H - 0.04, cz + (k * d) / 6)
@@ -313,6 +342,11 @@ export function createRoom(): Room {
   const chandelier = createChandelier(CHANDELIER_AT)
   group.add(chandelier.object)
 
+  // ---- テーブルランプ（lamps.ts） -------------------------------------------------
+
+  const lamps = createLamps(LAMP_AT)
+  group.add(lamps.object)
+
   // ---- 照明（lighting.ts）。明暗と、窓の光の筋・展示物のスポット ---------------------
 
   const lighting = createLighting({ windows: WINDOWS, spots: SPOTS })
@@ -325,6 +359,7 @@ export function createRoom(): Room {
       lighting.dispose()
       interior.dispose()
       chandelier.dispose()
+      lamps.dispose()
       // 照明・内装・シャンデリアの形は、それぞれの dispose で片づけ済み（二重に片づけても害は無い）
       const geometries = new Set<THREE.BufferGeometry>()
       group.traverse((o) => {
@@ -334,6 +369,7 @@ export function createRoom(): Room {
       for (const g of geometries) g.dispose()
       for (const m of Object.values(mat)) m.dispose()
       floorTexture.dispose()
+      cofferTexture.dispose()
       carpetTexture.dispose()
     },
   }

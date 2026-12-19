@@ -1,16 +1,18 @@
-// 内装（壁の飾り・天井の間接照明・カーテン）。参考：アール・デコの洋館の広間。
-// - 壁：高い腰壁を木の格子パネルにし、縦の付け柱を並べる。上部は灰緑の浮き彫りの帯、天井際に木の蛇腹と歯飾り
+// 内装（壁の飾り・壁の燭台・天井の間接照明・カーテン）。参考：クラシックなホテルのラウンジ。
+// - 壁：高い腰壁をマホガニーの格子パネルにし、縦の付け柱を並べる。上部は金の額縁の飾りパネル、天井際に木の蛇腹と金の歯飾り
+// - 燭台：付け柱に1本おきに、真鍮の腕と小さな傘。光源は増やさず、傘を光らせ、壁に光のにじみを描く
 // - 天井：ふちを間接照明でほんのり明るく
-// - 窓：トープ色の厚手のカーテンと白いレース
+// - 窓：金茶の厚手のカーテンとレース、上部に布を波打たせたスワッグ
 // 窓や扉の開口は避けて貼る。描画の呼び出しを減らすため、同じ材質の板は壁ごとに1つにまとめる。
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
-  createReliefTexture,
+  createGlowTexture,
+  createUpperPanelTexture,
   createWoodGrainTexture,
   createWoodPanelTexture,
-  RELIEF_TILE,
+  UPPER_PANEL_TILE,
   WOOD_PANEL_TILE,
 } from './textures'
 
@@ -41,9 +43,9 @@ export interface WallSpec {
 const WAINSCOT_TOP = WOOD_PANEL_TILE.height * 2
 /** 腰壁の上の手すりの高さ */
 const RAIL_H = 0.08
-/** 浮き彫りの帯の下端と上端 */
+/** 飾りパネルの帯の下端と上端 */
 const RELIEF_BOTTOM = WAINSCOT_TOP + RAIL_H
-const RELIEF_TOP = RELIEF_BOTTOM + RELIEF_TILE.height
+const RELIEF_TOP = RELIEF_BOTTOM + UPPER_PANEL_TILE.height
 /** 蛇腹（天井際の木の帯）の高さ */
 const CORNICE_H = 0.2
 /** 付け柱の幅・出っ張り・間隔の上限 */
@@ -54,7 +56,11 @@ const PILASTER_GAP = 2.6
 const DENTIL_STEP = 0.11
 /** 天井の間接照明の、壁からの広がり */
 const COVE_DEPTH = 1.5
-const COVE_COLOR = new THREE.Color(0xffd9a0).multiplyScalar(0.22)
+const COVE_COLOR = new THREE.Color(0xffc27a).multiplyScalar(0.16)
+/** 壁の燭台：付け柱のこの高さに付ける。光のにじみの大きさと明るさ */
+const SCONCE_Y = 2.35
+const SCONCE_GLOW_SIZE = 1.5
+const SCONCE_GLOW_COLOR = new THREE.Color(0xffb866).multiplyScalar(0.55)
 
 export interface Interior {
   dispose(): void
@@ -66,17 +72,18 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
 
   const panelTexture = createWoodPanelTexture()
   const grainTexture = createWoodGrainTexture()
-  const reliefTexture = createReliefTexture()
-  textures.push(panelTexture, grainTexture, reliefTexture)
+  const upperTexture = createUpperPanelTexture()
+  const glowTexture = createGlowTexture()
+  textures.push(panelTexture, grainTexture, upperTexture, glowTexture)
 
   const mat = {
     panel: new THREE.MeshStandardMaterial({ map: panelTexture, roughness: 0.55 }),
     wood: new THREE.MeshStandardMaterial({ map: grainTexture, roughness: 0.5 }),
     relief: new THREE.MeshStandardMaterial({
-      map: reliefTexture,
-      bumpMap: reliefTexture,
-      bumpScale: 2.5,
-      roughness: 0.9,
+      map: upperTexture,
+      bumpMap: upperTexture,
+      bumpScale: 1.5,
+      roughness: 0.7,
     }),
     cove: new THREE.MeshBasicMaterial({
       vertexColors: true,
@@ -85,7 +92,15 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
       depthWrite: false,
       toneMapped: false,
     }),
-    drape: new THREE.MeshStandardMaterial({ color: 0x8c7b66, roughness: 0.85, side: THREE.DoubleSide }),
+    // 金茶のサテン：見る角度でつやが出る
+    drape: new THREE.MeshPhysicalMaterial({
+      color: 0x8a6a30,
+      roughness: 0.6,
+      sheen: 1,
+      sheenColor: new THREE.Color(0xe0b060),
+      sheenRoughness: 0.4,
+      side: THREE.DoubleSide,
+    }),
     sheer: new THREE.MeshStandardMaterial({
       color: 0xf6f2ea,
       roughness: 0.9,
@@ -94,12 +109,33 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
-    brass: new THREE.MeshStandardMaterial({ color: 0xb8913f, roughness: 0.35, metalness: 0.7 }),
+    brass: new THREE.MeshStandardMaterial({ color: 0xb8913f, roughness: 0.35, metalness: 0.5 }),
+    sconceShade: new THREE.MeshStandardMaterial({
+      color: 0xfff0d8,
+      emissive: 0xffc880,
+      emissiveIntensity: 1.6,
+      roughness: 0.6,
+      side: THREE.DoubleSide,
+    }),
+    sconceGlow: new THREE.MeshBasicMaterial({
+      map: glowTexture,
+      color: SCONCE_GLOW_COLOR,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
   }
 
   const pilasterGeometry = new RoundedBoxGeometry(PILASTER_W, RELIEF_TOP, PILASTER_D, 2, 0.015)
   const dentilGeometry = new THREE.BoxGeometry(0.05, 0.06, 0.05)
-  geometries.push(pilasterGeometry, dentilGeometry)
+  // 燭台：壁の板・腕・傘（下すぼまりの円すい台）・光のにじみ
+  const sconcePlateGeometry = new THREE.CylinderGeometry(0.06, 0.06, 0.02, 20).rotateX(Math.PI / 2)
+  const sconceArmGeometry = new THREE.CylinderGeometry(0.012, 0.012, 0.26, 8).rotateX(Math.PI / 2)
+  const sconceShadeGeometry = new THREE.CylinderGeometry(0.07, 0.11, 0.16, 20, 1, true)
+  const sconceGlowGeometry = new THREE.PlaneGeometry(SCONCE_GLOW_SIZE, SCONCE_GLOW_SIZE)
+  geometries.push(pilasterGeometry, dentilGeometry, sconcePlateGeometry, sconceArmGeometry, sconceShadeGeometry, sconceGlowGeometry)
+  const sconceX: { group: THREE.Object3D; x: number }[] = []
 
   for (const spec of options.walls) buildWall(spec)
 
@@ -123,7 +159,7 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
 
     for (const [a, b] of free) {
       panels.push(tiledPlane(a, b, 0, WAINSCOT_TOP, 0.02, WOOD_PANEL_TILE))
-      reliefs.push(tiledPlane(a, b, RELIEF_BOTTOM, RELIEF_TOP, 0.012, RELIEF_TILE))
+      reliefs.push(tiledPlane(a, b, RELIEF_BOTTOM, RELIEF_TOP, 0.012, UPPER_PANEL_TILE))
       rails.push(box(a, b, WAINSCOT_TOP, WAINSCOT_TOP + RAIL_H, 0.07))
     }
     // 開口の上下：窓の下にも腰壁、窓・扉の上にも浮き彫り
@@ -133,7 +169,7 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
       const low = Math.min(o.bottom, WAINSCOT_TOP)
       if (low > 0.1) panels.push(tiledPlane(a, b, 0, low, 0.02, WOOD_PANEL_TILE))
       const reliefFrom = Math.max(o.top + 0.04, RELIEF_BOTTOM)
-      if (RELIEF_TOP - reliefFrom > 0.12) reliefs.push(tiledPlane(a, b, reliefFrom, RELIEF_TOP, 0.012, RELIEF_TILE))
+      if (RELIEF_TOP - reliefFrom > 0.12) reliefs.push(tiledPlane(a, b, reliefFrom, RELIEF_TOP, 0.012, UPPER_PANEL_TILE))
     }
 
     addMerged(group, panels, mat.panel)
@@ -156,10 +192,14 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
     pilasterX.forEach((x, i) => pilasters.setMatrixAt(i, m4.makeTranslation(x, RELIEF_TOP / 2, 0.02 + PILASTER_D / 2)))
     pilasters.name = 'pilasters'
     group.add(pilasters)
+    // 燭台は1本おき（端の付け柱は避ける）
+    pilasterX.forEach((x, i) => {
+      if (i % 2 === 1 && Math.abs(x) < half - 0.5) sconceX.push({ group, x })
+    })
 
     // 歯飾り：蛇腹の下に小さな木の歯を並べる
     const dentilCount = Math.floor(length / DENTIL_STEP)
-    const dentils = new THREE.InstancedMesh(dentilGeometry, mat.wood, dentilCount)
+    const dentils = new THREE.InstancedMesh(dentilGeometry, mat.brass, dentilCount)
     for (let i = 0; i < dentilCount; i++) {
       dentils.setMatrixAt(i, m4.makeTranslation(-half + (i + 0.5) * DENTIL_STEP, RELIEF_TOP - 0.03, 0.1))
     }
@@ -174,6 +214,43 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
     group.add(cove)
 
     if (curtains) for (const o of sorted) if (o.bottom > 0) addCurtains(group, o)
+  }
+
+  addSconces()
+
+  // ---- 壁の燭台：全部の壁の分をまとめて、部品ごとに1回で描く ----
+  function addSconces(): void {
+    const n = sconceX.length
+    if (n === 0) return
+    const parent = sconceX[0].group.parent
+    if (!parent) return
+    const parts = {
+      plate: new THREE.InstancedMesh(sconcePlateGeometry, mat.brass, n),
+      arm: new THREE.InstancedMesh(sconceArmGeometry, mat.brass, n),
+      shade: new THREE.InstancedMesh(sconceShadeGeometry, mat.sconceShade, n),
+      glow: new THREE.InstancedMesh(sconceGlowGeometry, mat.sconceGlow, n),
+    }
+    const local = new THREE.Matrix4()
+    const world = new THREE.Matrix4()
+    const surface = 0.02 + PILASTER_D
+    sconceX.forEach(({ group, x }, i) => {
+      group.updateMatrix()
+      const set = (mesh: THREE.InstancedMesh, y: number, z: number) => {
+        local.makeTranslation(x, y, z)
+        world.multiplyMatrices(group.matrix, local)
+        mesh.setMatrixAt(i, world)
+      }
+      set(parts.plate, SCONCE_Y, surface + 0.01)
+      set(parts.arm, SCONCE_Y, surface + 0.13)
+      set(parts.shade, SCONCE_Y + 0.06, surface + 0.26)
+      // にじみは付け柱の面のすぐ手前、傘より少し上を中心に
+      set(parts.glow, SCONCE_Y + 0.15, surface + 0.005)
+    })
+    parts.glow.renderOrder = 2
+    for (const [name, mesh] of Object.entries(parts)) {
+      mesh.name = `sconce-${name}`
+      parent.add(mesh)
+    }
   }
 
   // ---- 窓のカーテン ----
@@ -199,6 +276,11 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
       group.add(tassel)
       geometries.push(tassel.geometry)
     }
+    // スワッグ：窓の上部に、布を2つの弧で波打たせて掛ける
+    const swag = new THREE.Mesh(swagGeometry(o.half * 2 + 0.7, 0.75, 0.32), mat.drape)
+    swag.position.set(o.center, rodY + 0.05, z + 0.06)
+    group.add(swag)
+    geometries.push(swag.geometry)
     // カーテンレール（真鍮）
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, o.half * 2 + 1.0, 16), mat.brass)
     rod.rotation.z = Math.PI / 2
@@ -271,6 +353,27 @@ function coveGeometry(length: number, ceilingY: number): THREE.BufferGeometry {
   g.setAttribute('color', new THREE.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b, 0, 0, 0, 0, 0, 0], 3))
   // 下から見える向き
   g.setIndex([0, 2, 1, 0, 3, 2])
+  return g
+}
+
+/**
+ * スワッグ（窓上の飾り布）。幅 width、上端が原点、下へ垂れる。2つの弧の形にたるみ、横向きのひだが入る
+ */
+function swagGeometry(width: number, height: number, sag: number): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(width, 1, 48, 12)
+  const pos = g.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const v = pos.getY(i) + 0.5 // 0 が下端、1 が上端
+    const u = x / width + 0.5
+    // 弧の真ん中ほど深く垂れる。両端と中央は浅い
+    const drop = height - sag + sag * Math.abs(Math.sin(u * Math.PI * 2))
+    const y = -(1 - v) * drop
+    pos.setY(i, y)
+    // 横向きのひだと、布のふくらみ
+    pos.setZ(i, Math.sin((1 - v) * Math.PI * 5) * 0.025 + Math.sin(u * Math.PI * 2) ** 2 * 0.08 * (1 - v))
+  }
+  g.computeVertexNormals()
   return g
 }
 

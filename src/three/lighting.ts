@@ -36,14 +36,14 @@ export const SUN_DIRECTION: readonly [number, number, number] = (() => {
 // ---- 明るさ（暗くならないことを最優先に、ここで調整する） ------------------------------
 
 /** 部屋全体のやわらかい光。下げるほど明暗が強くなる */
-const AMBIENT_INTENSITY = 0.85
-const AMBIENT_SKY = 0xfff0dc
-const AMBIENT_GROUND = 0x4a3424
+const AMBIENT_INTENSITY = 0.42
+const AMBIENT_SKY = 0xffe2c0
+const AMBIENT_GROUND = 0x3a1a10
 /** 窓からの日差し */
 const SUN_INTENSITY = 0.9
 const SUN_COLOR = 0xffdcae
 /** 天窓からの光（上から、少し青白い） */
-const SKY_INTENSITY = 0.45
+const SKY_INTENSITY = 0.25
 const SKY_COLOR = 0xdfe8ff
 /** 展示物のスポットライト（カンデラ） */
 const SPOT_INTENSITY = 55
@@ -56,7 +56,7 @@ const SPOT_PENUMBRA = 0.6
 /** 光の筋の濃さ */
 const SHAFT_INTENSITY = 0.24
 /** 床の日だまりの明るさ */
-const PATCH_COLOR = new THREE.Color(0xffe2bc).multiplyScalar(0.05)
+const PATCH_COLOR = new THREE.Color(0xffc88a).multiplyScalar(0.07)
 /** スポットの光の円錐の濃さ */
 const CONE_INTENSITY = 0.07
 

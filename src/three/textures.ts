@@ -1,5 +1,6 @@
 // 内装のテクスチャ（手続き生成）。外部の画像は使わず、Canvas に描く。
-// 参考にした内装：アール・デコの洋館の広間（木の格子パネル、灰緑の浮き彫りの帯、明るい石の床、深紅のカーペット）。
+// 参考にした内装：クラシックなホテルのラウンジ（濃いマホガニーの板張りに金の縁取り、金の額縁の飾りパネル、
+// 暗い木と金の格天井、部屋いっぱいの深紅のカーペット）。
 // 乱数は固定の種から作る（Math.random を使わない）。毎回同じ模様になる。
 import * as THREE from 'three'
 
@@ -69,13 +70,13 @@ function woodGrain(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 /** 腰壁の1単位の大きさ m。テクスチャ1枚がこの範囲を表す */
 export const WOOD_PANEL_TILE = { width: 1.2, height: 1.45 } as const
 
-/** 2列×2段の四角い板。板ごとに色味が少し違い、溝と面取りの陰影がある */
+/** 2列×2段の四角いマホガニーの板。板ごとに色味が少し違い、溝と面取りの陰影、金の細い縁取りがある */
 export function createWoodPanelTexture(): THREE.CanvasTexture {
   const w = 512
   const h = 620
   const [c, ctx] = canvas(w, h)
   const rand = seeded(11)
-  ctx.fillStyle = '#7a4a26'
+  ctx.fillStyle = '#3a1c10'
   ctx.fillRect(0, 0, w, h)
 
   const cols = 2
@@ -91,7 +92,7 @@ export function createWoodPanelTexture(): THREE.CanvasTexture {
       const ph = rh - gap
       // 板ごとの色むら
       const tone = 0.88 + rand() * 0.24
-      ctx.fillStyle = `rgb(${Math.round(150 * tone)}, ${Math.round(92 * tone)}, ${Math.round(50 * tone)})`
+      ctx.fillStyle = `rgb(${Math.round(104 * tone)}, ${Math.round(50 * tone)}, ${Math.round(28 * tone)})`
       ctx.fillRect(x, y, pw, ph)
       woodGrain(ctx, x, y, pw, ph, rand)
       // 面取り：上と左は明るく、下と右は暗く
@@ -101,6 +102,13 @@ export function createWoodPanelTexture(): THREE.CanvasTexture {
       ctx.fillStyle = 'rgba(30, 12, 4, 0.35)'
       ctx.fillRect(x, y + ph - 3, pw, 3)
       ctx.fillRect(x + pw - 3, y, 3, ph)
+      // 金の細い縁取り（内側の額縁）
+      ctx.strokeStyle = 'rgba(196, 150, 70, 0.75)'
+      ctx.lineWidth = 2.5
+      ctx.strokeRect(x + 22, y + 22, pw - 44, ph - 44)
+      ctx.strokeStyle = 'rgba(30, 12, 4, 0.5)'
+      ctx.lineWidth = 1.5
+      ctx.strokeRect(x + 25, y + 25, pw - 50, ph - 50)
     }
   }
   // 板の間の溝
@@ -117,132 +125,187 @@ export function createWoodGrainTexture(): THREE.CanvasTexture {
   const h = 1024
   const [c, ctx] = canvas(w, h)
   const rand = seeded(23)
-  ctx.fillStyle = '#8f5a30'
+  ctx.fillStyle = '#5a2c18'
   ctx.fillRect(0, 0, w, h)
   woodGrain(ctx, 0, 0, w, h, rand)
   grain(ctx, w, h, 8, rand)
   return toTexture(c)
 }
 
-// ---- 灰緑の浮き彫りの帯（壁の上部） ------------------------------------------------------
+// ---- 金の額縁の飾りパネル（壁の上部） ---------------------------------------------------
 
-/** 浮き彫りの1単位の大きさ m */
-export const RELIEF_TILE = { width: 2.6, height: 1.3 } as const
+/** 飾りパネルの1単位の大きさ m */
+export const UPPER_PANEL_TILE = { width: 1.3, height: 1.3 } as const
 
 /**
- * 木立とアーチを図案化した浮き彫り。明るい面と影を少しずらして描き、彫りの深さを出す。
- * 返すテクスチャは色用。bump は同じ絵を明るさとして使う
+ * 暗い赤茶のダマスク柄の布を、金の額縁で囲んだパネル。周りはマホガニー。
+ * 色にも凹凸（bump）にも使う
  */
-export function createReliefTexture(): THREE.CanvasTexture {
-  const w = 1024
-  const h = 512
-  const [c, ctx] = canvas(w, h)
+export function createUpperPanelTexture(): THREE.CanvasTexture {
+  const size = 512
+  const [c, ctx] = canvas(size, size)
   const rand = seeded(37)
-  // 地：灰緑のしっくい
-  const base = ctx.createLinearGradient(0, 0, 0, h)
-  base.addColorStop(0, '#8a8c7c')
-  base.addColorStop(1, '#7c7e6f')
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
+  // 周りのマホガニー
+  ctx.fillStyle = '#4a2414'
+  ctx.fillRect(0, 0, size, size)
+  woodGrain(ctx, 0, 0, size, size, rand)
 
-  /** 同じ形を、影（右下へずらして暗く）→ 面（明るく）の順に描く */
-  const carve = (draw: () => void) => {
-    ctx.save()
-    ctx.translate(3, 4)
-    ctx.fillStyle = 'rgba(40, 42, 34, 0.32)'
-    ctx.strokeStyle = 'rgba(40, 42, 34, 0.32)'
-    draw()
-    ctx.restore()
-    ctx.fillStyle = 'rgba(176, 178, 160, 0.42)'
-    ctx.strokeStyle = 'rgba(176, 178, 160, 0.42)'
-    draw()
-  }
-
-  // 背景のアーチ（列柱）
-  ctx.lineWidth = 6
-  for (let i = 0; i < 4; i++) {
-    const cx = i * (w / 4) + w / 8
-    carve(() => {
-      ctx.beginPath()
-      ctx.moveTo(cx - 70, h)
-      ctx.lineTo(cx - 70, h * 0.45)
-      ctx.arc(cx, h * 0.45, 70, Math.PI, 0)
-      ctx.lineTo(cx + 70, h)
-      ctx.stroke()
-    })
-  }
-  // 木立：幹と、丸くまとまった葉
-  for (let i = 0; i < 7; i++) {
-    const tx = (i + 0.5) * (w / 7) + (rand() - 0.5) * 40
-    const top = h * (0.18 + rand() * 0.15)
-    carve(() => {
-      ctx.fillRect(tx - 5, top + 40, 10, h - top - 40)
-      for (let k = 0; k < 5; k++) {
+  const m = 46
+  const inner = size - m * 2
+  // 布の地
+  ctx.fillStyle = '#5a1a16'
+  ctx.fillRect(m, m, inner, inner)
+  // ダマスク柄：ひし形の格子に、葉を4枚組み合わせた花
+  const cell = inner / 4
+  for (let gy = 0; gy < 4; gy++) {
+    for (let gx = 0; gx < 4; gx++) {
+      const cx = m + (gx + 0.5) * cell
+      const cy = m + (gy + 0.5) * cell
+      ctx.fillStyle = 'rgba(150, 70, 40, 0.35)'
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4
         ctx.beginPath()
-        ctx.ellipse(tx + (rand() - 0.5) * 70, top + rand() * 70, 26 + rand() * 18, 18 + rand() * 12, 0, 0, Math.PI * 2)
+        ctx.ellipse(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14, 16, 7, a, 0, Math.PI * 2)
         ctx.fill()
       }
-    })
-  }
-  // 足元の草むら（アール・デコらしい扇形の連なり）
-  for (let x = 0; x < w; x += 48) {
-    carve(() => {
+      ctx.fillStyle = 'rgba(190, 130, 60, 0.35)'
       ctx.beginPath()
-      ctx.arc(x + 24, h, 22, Math.PI, 0)
+      ctx.arc(cx, cy, 5, 0, Math.PI * 2)
       ctx.fill()
-    })
+    }
   }
-  // 上下の縁取り
-  ctx.fillStyle = 'rgba(60, 62, 52, 0.6)'
-  ctx.fillRect(0, 0, w, 6)
-  ctx.fillRect(0, h - 6, w, 6)
-  grain(ctx, w, h, 14, rand)
+  // 金の額縁：外側が明るく、内側に影
+  const frame = (inset: number, width: number, color: string) => {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.strokeRect(m - inset, m - inset, inner + inset * 2, inner + inset * 2)
+  }
+  frame(12, 10, '#8a6224')
+  frame(14, 4, '#d6aa5a')
+  frame(6, 3, '#5a3a10')
+  frame(2, 2, '#c49446')
+  grain(ctx, size, size, 10, rand)
   return toTexture(c)
 }
 
-// ---- 明るい石の床 ------------------------------------------------------------------
+// ---- 格天井 ----------------------------------------------------------------------
 
-/** 床の石1枚の大きさ m。テクスチャ1枚に 2×2 枚 */
-export const STONE_TILE = 0.9
+/** 格天井の1区画の大きさ m */
+export const COFFER_TILE = 1.1
 
-export function createStoneFloorTexture(): THREE.CanvasTexture {
-  const size = 1024
+/** 暗い木の格子に金の縁取り、区画の中は赤茶に金のロゼット（花の飾り） */
+export function createCofferTexture(): THREE.CanvasTexture {
+  const size = 512
   const [c, ctx] = canvas(size, size)
-  const rand = seeded(53)
-  const half = size / 2
-  for (let ty = 0; ty < 2; ty++) {
-    for (let tx = 0; tx < 2; tx++) {
-      const x = tx * half
-      const y = ty * half
-      const tone = 0.94 + rand() * 0.08
-      ctx.fillStyle = `rgb(${Math.round(176 * tone)}, ${Math.round(166 * tone)}, ${Math.round(150 * tone)})`
-      ctx.fillRect(x, y, half, half)
-      // うっすらした石の筋
-      for (let v = 0; v < 6; v++) {
-        ctx.strokeStyle = rand() < 0.6 ? `rgba(150, 138, 118, ${0.12 + rand() * 0.15})` : `rgba(240, 234, 222, ${0.2 + rand() * 0.2})`
-        ctx.lineWidth = 0.6 + rand() * 1.6
-        ctx.beginPath()
-        ctx.moveTo(x + rand() * half, y)
-        ctx.bezierCurveTo(
-          x + rand() * half,
-          y + half * 0.33,
-          x + rand() * half,
-          y + half * 0.66,
-          x + rand() * half,
-          y + half,
-        )
-        ctx.stroke()
-      }
-    }
+  const rand = seeded(41)
+  // 格子（梁）
+  ctx.fillStyle = '#3a1e12'
+  ctx.fillRect(0, 0, size, size)
+  woodGrain(ctx, 0, 0, size, size, rand)
+  const b = 60
+  // 段々にへこむ区画：外から内へ、少しずつ色を変える
+  const steps: [number, string][] = [
+    [b, '#c09048'],
+    [b + 6, '#4a2418'],
+    [b + 26, '#a87a36'],
+    [b + 31, '#6a2a1c'],
+  ]
+  for (const [inset, color] of steps) {
+    ctx.fillStyle = color
+    ctx.fillRect(inset, inset, size - inset * 2, size - inset * 2)
   }
-  // 目地
-  ctx.fillStyle = 'rgba(110, 98, 82, 0.7)'
-  for (const p of [0, half]) {
-    ctx.fillRect(p, 0, 3, size)
-    ctx.fillRect(0, p, size, 3)
+  // ロゼット
+  const cx = size / 2
+  ctx.fillStyle = 'rgba(200, 150, 70, 0.85)'
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2
+    ctx.beginPath()
+    ctx.ellipse(cx + Math.cos(a) * 26, cx + Math.sin(a) * 26, 22, 9, a, 0, Math.PI * 2)
+    ctx.fill()
   }
-  grain(ctx, size, size, 9, rand)
+  ctx.fillStyle = '#e0b866'
+  ctx.beginPath()
+  ctx.arc(cx, cx, 12, 0, Math.PI * 2)
+  ctx.fill()
+  // 梁の中心の金線
+  ctx.fillStyle = 'rgba(200, 150, 70, 0.6)'
+  ctx.fillRect(0, 0, size, 3)
+  ctx.fillRect(0, 0, 3, size)
+  grain(ctx, size, size, 10, rand)
   return toTexture(c)
+}
+
+// ---- 部屋いっぱいのカーペット ----------------------------------------------------------
+
+/** 床のカーペットの柄の1単位 m */
+export const FLOOR_CARPET_TILE = 0.8
+
+/** 深紅の地に、金と濃紺の小さなメダリオンを互い違いに並べた柄。毛足のむらを細かく足す */
+export function createFloorCarpetTexture(): THREE.CanvasTexture {
+  const size = 512
+  const [c, ctx] = canvas(size, size)
+  const rand = seeded(59)
+  ctx.fillStyle = '#5c0a12'
+  ctx.fillRect(0, 0, size, size)
+  const motif = (cx: number, cy: number, r: number) => {
+    // 外側の八角の花
+    ctx.fillStyle = 'rgba(30, 2, 6, 0.4)'
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2
+      ctx.beginPath()
+      ctx.ellipse(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55, r * 0.42, r * 0.18, a, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = 'rgba(150, 100, 40, 0.5)'
+    ctx.beginPath()
+    ctx.arc(cx, cy, r * 0.3, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(30, 30, 60, 0.7)'
+    ctx.beginPath()
+    ctx.arc(cx, cy, r * 0.15, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const h = size / 2
+  for (const [x, y] of [
+    [0, 0],
+    [size, 0],
+    [0, size],
+    [size, size],
+  ]) motif(x, y, 90)
+  motif(h, h, 90)
+  // 間をつなぐ細い蔓
+  ctx.strokeStyle = 'rgba(170, 110, 40, 0.4)'
+  ctx.lineWidth = 3
+  for (const [x, y] of [
+    [h, 0],
+    [0, h],
+    [size, h],
+    [h, size],
+  ]) {
+    ctx.beginPath()
+    ctx.arc(x, y, 40, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  grain(ctx, size, size, 24, rand)
+  return toTexture(c)
+}
+
+// ---- 光のにじみ ---------------------------------------------------------------------
+
+/** 中心が明るく外へ消える丸。壁の燭台のまわりの、光のにじみに使う（加算で重ねる） */
+export function createGlowTexture(): THREE.CanvasTexture {
+  const size = 128
+  const [c, ctx] = canvas(size, size)
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  g.addColorStop(0, 'rgba(255, 255, 255, 1)')
+  g.addColorStop(0.25, 'rgba(255, 255, 255, 0.45)')
+  g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  const texture = toTexture(c)
+  texture.wrapS = THREE.ClampToEdgeWrapping
+  texture.wrapT = THREE.ClampToEdgeWrapping
+  return texture
 }
 
 // ---- 深紅のカーペット --------------------------------------------------------------

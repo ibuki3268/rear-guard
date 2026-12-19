@@ -121,7 +121,9 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       bus.emit('mode:changed', { from, to: mode, at: at() })
     },
     touch(id, source = 'visitor') {
-      if (disposed || mode === 'result') return -1
+      // 結果（全部触った後）でも触れる。反応・粒子・音・放送は続き、回数も増える。
+      // 呼び込みへ戻るのは今まで通り、無操作が続いたとき（update）
+      if (disposed) return -1
 
       let enteredPlay = false
       let transitionGeneration = playGeneration
@@ -156,7 +158,8 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       }
       broadcastFor(id)
 
-      if (ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {
+      // 結果に入るのは、全部そろった最初の1回だけ（結果の中で触っても、入り直さない）
+      if (mode !== 'result' && ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {
         setMode(mode, 'result')
         const seed = Math.floor(rng.next() * 0x100000000)
         const resultGeneration = playGeneration

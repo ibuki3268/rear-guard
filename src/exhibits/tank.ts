@@ -2446,7 +2446,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
     const targetAlarm = isCracked && reactionTimer > 0 ? (Math.sin(elapsed * 22) > 0 ? 1.0 : 0.15) : 0.0;
     currentAlarm = THREE.MathUtils.lerp(currentAlarm, targetAlarm, Math.min(1, safeDt * 18));
 
-    // 3. スカラー uniform 更新のみ（CPUループ＆bufferSubData ゼロ！）
+    // 3. スカラー uniform 更新のみ（CPUループ＆bufferSubData ゼロ）
     ledMat.uniforms.uAlarm.value = currentAlarm;
     backdropMat.uniforms.uTime.value = elapsed;
     backdropMat.uniforms.uAlarm.value = currentAlarm;

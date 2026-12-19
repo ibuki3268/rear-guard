@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createGlowTexture } from './textures'
+import { applyWoodUV, createWoodMaterial, disposeWoodMaterial, WOOD_TILE } from './woodTextures'
 import modelArm from './assets/chandelier/Chandelier_03_arm_1k.jpg?url'
 import modelBin from './assets/chandelier/Chandelier_03.bin?url'
 import modelDiff from './assets/chandelier/Chandelier_03_diff_1k.jpg?url'
@@ -109,10 +110,16 @@ export function createChandelier(position: THREE.Vector3): Chandelier {
       roughness: 0.3,
       side: THREE.DoubleSide,
     }),
-    medallion: new THREE.MeshStandardMaterial({ color: 0x6a4a22, roughness: 0.5, metalness: 0.4 }),
   }
 
-  // ---- 天井のメダリオン：円を段々に重ねる ----
+  // ---- 天井のメダリオン（付け根）：円を段々に重ねる。漆塗りの桜材（Poly Haven の素材） ----
+  // 素材は暗いので明るめに補正し、漆らしくつやを強めにする
+  const medallionWood = createWoodMaterial({
+    kind: 'cherry',
+    repeat: [1, 1],
+    tint: new THREE.Color(1.7, 1.45, 1.3),
+    roughness: 0.45,
+  })
   const rings: [number, number][] = [
     [1.3, 0.03],
     [1.0, 0.06],
@@ -120,7 +127,9 @@ export function createChandelier(position: THREE.Vector3): Chandelier {
     [0.42, 0.12],
   ]
   for (const [radius, depth] of rings) {
-    const ring = new THREE.Mesh(track(new THREE.CylinderGeometry(radius, radius, depth, 64)), mat.medallion)
+    // UV は実寸から。どの段も同じ木目の上に並ぶ
+    const geometry = applyWoodUV(new THREE.CylinderGeometry(radius, radius, depth, 64), 'x', WOOD_TILE.cherry)
+    const ring = new THREE.Mesh(track(geometry), medallionWood)
     ring.position.y = -depth / 2
     group.add(ring)
   }
@@ -229,6 +238,7 @@ export function createChandelier(position: THREE.Vector3): Chandelier {
       disposed = true
       if (model) disposeObject(model)
       flameTexture.dispose()
+      disposeWoodMaterial(medallionWood)
       for (const g of geometries) g.dispose()
       for (const m of Object.values(mat)) m.dispose()
     },

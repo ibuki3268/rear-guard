@@ -278,7 +278,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
       roughness: 0.1,
     })
   );
-  const bubbleInst = new THREE.InstancedMesh(bubbleGeo, bubbleMat, bubbleCount);
+  const bubbleInst = track(new THREE.InstancedMesh(bubbleGeo, bubbleMat, bubbleCount));
   const bubblePos = Array.from({ length: bubbleCount }, () => ({
     x: (rand() - 0.5) * (width - 0.3),
     y: 0.25 + rand() * (height - 0.2),

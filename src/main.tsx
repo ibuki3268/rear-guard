@@ -13,10 +13,12 @@ import type {
   Rng,
 } from './contracts'
 import { createEventBus } from './events'
-import { Overlay } from './Overlay'
+import { createEffects } from './effects'
 import { createCameraRig } from './three/cameraRig'
 import { createPointerInput } from './three/input'
 import { createRoom } from './three/room'
+import { createGameFlow } from './game'
+import { Ui } from './ui'
 
 // ---- 注入するもの ----------------------------------------------------------
 
@@ -74,6 +76,7 @@ scene.add(room.object)
 const rig = createCameraRig(camera, config, rng)
 // 状態遷移（A4）ができるまでは PLAY のまま。A4 が mode:changed を出せば追従する
 events.on('mode:changed', ({ to }) => rig.setMode(to))
+const game = createGameFlow({ config, clock, rng, bus: events })
 
 /** 仮の展示物。本物ができたら src/exhibits/ の実装に差し替える */
 function createPlaceholderExhibit(
@@ -116,12 +119,23 @@ function createPlaceholderExhibit(
 const exhibits: Exhibit[] = [
   createPlaceholderExhibit('vase', 0xc8553d, new THREE.Vector3(-3.5, 0, -4.4), ctx),
   createPlaceholderExhibit('statue', 0xe0d6c3, new THREE.Vector3(0, 0, 0.8), ctx),
-  createPlaceholderExhibit('painting', 0x3d7ac8, new THREE.Vector3(-7.2, 0, -0.6), ctx),
+  createPlaceholderExhibit('aquarium', 0x3d7ac8, new THREE.Vector3(-7.2, 0, -0.6), ctx),
 ]
 for (const exhibit of exhibits) scene.add(exhibit.object)
 
+const effects = createEffects({
+  parent: scene,
+  events,
+  rng,
+  particles: true,
+  locate(id) {
+    const exhibit = exhibits.find((candidate) => candidate.id === id)
+    if (!exhibit) return null
+    return exhibit.object.getWorldPosition(new THREE.Vector3())
+  },
+})
+
 // 触ったとき：回数を数え、カメラが寄って揺れ、展示物が反応し、イベントを流す
-const touchCounts = new Map<ExhibitId, number>()
 const focusBox = new THREE.Box3()
 const input = createPointerInput({
   element: renderer.domElement,
@@ -130,8 +144,8 @@ const input = createPointerInput({
   exhibits,
   occluders: room.occluders,
   onPick(exhibit) {
-    const count = (touchCounts.get(exhibit.id) ?? 0) + 1
-    touchCounts.set(exhibit.id, count)
+    const count = game.touch(exhibit.id)
+    if (count <= 0) return
     rig.focus(focusBox.setFromObject(exhibit.object).getCenter(new THREE.Vector3()))
     rig.shake(0.6)
     try {
@@ -139,7 +153,6 @@ const input = createPointerInput({
     } catch (error) {
       console.error(`[touch] ${exhibit.id} touch failed`, error)
     }
-    events.emit('exhibit:touched', { id: exhibit.id, count, at: clock.now() })
   },
 })
 
@@ -153,6 +166,10 @@ function resize(): void {
 window.addEventListener('resize', resize)
 resize()
 
+window.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() === 'r') game.reset()
+})
+
 // 描画ループ。展示物1点のエラーでループを止めない（同じ展示物のエラーは1回だけ出す）
 const failed = new Set<ExhibitId>()
 const start = clock.now()
@@ -163,7 +180,9 @@ renderer.setAnimationLoop(() => {
   const elapsed = (now - start) / 1000
   last = now
   input.update()
+  game.update(now, input.lastActivityAt)
   rig.update(dt, elapsed, input.pointer)
+  effects.update(dt, elapsed)
   for (const exhibit of exhibits) {
     try {
       exhibit.update(dt, elapsed)
@@ -181,6 +200,6 @@ renderer.setAnimationLoop(() => {
 
 createRoot(uiRoot).render(
   <StrictMode>
-    <Overlay bus={events} />
+    <Ui bus={events} clock={clock} debug={config.debug} />
   </StrictMode>,
 )

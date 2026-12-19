@@ -56,7 +56,7 @@ const SPOT_PENUMBRA = 0.6
 /** 光の筋の濃さ */
 const SHAFT_INTENSITY = 0.24
 /** 床の日だまりの明るさ */
-const PATCH_COLOR = new THREE.Color(0xffe2bc).multiplyScalar(0.13)
+const PATCH_COLOR = new THREE.Color(0xffe2bc).multiplyScalar(0.05)
 /** スポットの光の円錐の濃さ */
 const CONE_INTENSITY = 0.07
 

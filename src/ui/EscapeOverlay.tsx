@@ -12,10 +12,6 @@ const EXHIBIT_NAMES: Readonly<Record<string, string>> = {
   dino: '恐竜の骨',
 }
 
-function characterCount(text: string): number {
-  return Array.from(text).length
-}
-
 export function EscapeOverlay({
   state,
   puzzle,
@@ -52,7 +48,7 @@ export function EscapeOverlay({
           <p className="escape-kicker">ESCAPE COMPLETE</p>
           <h2>出口の扉が開いた</h2>
           <p>あなたは展示室を脱出した。</p>
-          <button className="escape-retry" type="button" onClick={onRetry}>Retry</button>
+          <button className="escape-retry" type="button" onClick={onRetry}>もう一度挑む</button>
         </section>
       )}
 
@@ -62,7 +58,7 @@ export function EscapeOverlay({
           <h2>新たな展示品</h2>
           <p className="escape-specimen-name">「{state.playerName}」</p>
           <p>あなたは標本として展示ケースに収められた。</p>
-          <button className="escape-retry" type="button" onClick={onRetry}>Retry</button>
+          <button className="escape-retry" type="button" onClick={onRetry}>もう一度挑む</button>
         </section>
       )}
 
@@ -82,9 +78,9 @@ export function EscapeOverlay({
               <button type="button" onClick={onCloseClues}>閉じる</button>
             </header>
             <p className="escape-rule">
-              順番：（餌の説明の文字数 + 順番の鍵）を5で割った余り + 1
+              順番：（作品ごとの順番コード + 順番の鍵）を5で割った余り + 1
               <br />
-              回数：（特徴の説明の文字数 + 回数の鍵）を6で割った余り + 2
+              回数：（作品ごとの回数コード + 回数の鍵）を6で割った余り + 2
             </p>
             <ol className="escape-clue-list">
               {puzzle.entries.map((entry) => (
@@ -98,9 +94,9 @@ export function EscapeOverlay({
                     <dd>{entry.specimen.diet}</dd>
                   </dl>
                   <p className="escape-keys">
-                    餌の説明は{characterCount(entry.specimen.diet)}文字・順番の鍵は{entry.orderKey}
+                    順番コードは{entry.orderCode}・今回の鍵は{entry.orderKey}
                     <br />
-                    特徴の説明は{characterCount(entry.specimen.features)}文字・回数の鍵は{entry.clickKey}
+                    回数コードは{entry.clickCode}・今回の鍵は{entry.clickKey}
                   </p>
                 </li>
               ))}

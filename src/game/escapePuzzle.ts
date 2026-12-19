@@ -1,12 +1,81 @@
-import { bundledSpecimens, type Specimen } from '../data/api'
 import type { ExhibitId, Rng } from '../contracts'
+import type { Specimen } from '../data/api'
 
-const SPECIMEN_EXHIBITS: Readonly<Record<string, ExhibitId>> = {
-  '触りすぎ恐竜': 'dino',
-  '注意された壺': 'vase',
-  'お触り記録像': 'statue',
-  '水槽の監視魚': 'aquarium',
-  '額縁の鼻長伯爵': 'painting',
+interface EscapeExhibit {
+  id: ExhibitId
+  specimen: Specimen
+  orderCode: number
+  clickCode: number
+}
+
+const ESCAPE_EXHIBITS: readonly EscapeExhibit[] = [
+  {
+    id: 'dino',
+    specimen: {
+      name: '触りすぎ恐竜',
+      scientificName: 'Continua frictionis',
+      features: '触れられると顎を開き、館内放送を怒らせる。',
+      diet: '来館者の好奇心',
+      danger: 3,
+    },
+    orderCode: 0,
+    clickCode: 2,
+  },
+  {
+    id: 'vase',
+    specimen: {
+      name: '注意された壺',
+      scientificName: 'Vasa admonitus',
+      features: '触れると小さい壺を増やし、警告を増幅する。',
+      diet: '館内放送',
+      danger: 2,
+    },
+    orderCode: 1,
+    clickCode: 5,
+  },
+  {
+    id: 'statue',
+    specimen: {
+      name: 'お触り記録像',
+      scientificName: 'Statua tactilis',
+      features: '来館者の動きを追い、くしゃみを再現する。',
+      diet: '静かな注目',
+      danger: 1,
+    },
+    orderCode: 2,
+    clickCode: 1,
+  },
+  {
+    id: 'aquarium',
+    specimen: {
+      name: '水槽の監視魚',
+      scientificName: 'Piscis speculator',
+      features: 'ガラス越しの指先を見つけると群れで集まる。',
+      diet: '指さしと小さな波紋',
+      danger: 2,
+    },
+    orderCode: 3,
+    clickCode: 4,
+  },
+  {
+    id: 'painting',
+    specimen: {
+      name: '額縁の鼻長伯爵',
+      scientificName: 'Comes nasutus',
+      features: '注目を浴びるほど鼻が少しずつ伸びる。',
+      diet: '視線と館内放送',
+      danger: 2,
+    },
+    orderCode: 4,
+    clickCode: 0,
+  },
+]
+
+if (ESCAPE_EXHIBITS.length !== 5) {
+  throw new Error(`脱出謎には5作品が必要です（現在${ESCAPE_EXHIBITS.length}作品）`)
+}
+if (new Set(ESCAPE_EXHIBITS.map(({ id }) => id)).size !== ESCAPE_EXHIBITS.length) {
+  throw new Error('脱出謎の展示IDが重複しています')
 }
 
 export interface EscapePuzzleEntry {
@@ -14,7 +83,9 @@ export interface EscapePuzzleEntry {
   specimen: Specimen
   order: number
   clickCount: number
+  orderCode: number
   orderKey: number
+  clickCode: number
   clickKey: number
 }
 
@@ -31,23 +102,8 @@ function mod(value: number, divisor: number): number {
   return ((value % divisor) + divisor) % divisor
 }
 
-function textLength(text: string): number {
-  return Array.from(text).length
-}
-
 export function createEscapePuzzle(rng: Rng): EscapePuzzle {
-  const mapped = bundledSpecimens.map((specimen) => {
-    const id = SPECIMEN_EXHIBITS[specimen.name]
-    if (!id) throw new Error(`脱出謎の展示IDが未定義です: ${specimen.name}`)
-    return { id, specimen }
-  })
-
-  if (mapped.length !== 5) {
-    throw new Error(`脱出謎には5作品が必要です（現在${mapped.length}作品）`)
-  }
-
-  const order = mapped.map(({ id }) => id)
-  if (new Set(order).size !== 5) throw new Error('脱出謎の展示IDが重複しています')
+  const order = ESCAPE_EXHIBITS.map(({ id }) => id)
   for (let i = order.length - 1; i > 0; i--) {
     const j = randomInt(rng, 0, i)
     const swap = order[i]
@@ -55,19 +111,19 @@ export function createEscapePuzzle(rng: Rng): EscapePuzzle {
     order[j] = swap
   }
 
-  const entries = mapped.map(({ id, specimen }) => {
+  const entries = ESCAPE_EXHIBITS.map(({ id, specimen, orderCode, clickCode }) => {
     const orderIndex = order.indexOf(id)
     const clickCount = randomInt(rng, 2, 7)
-    const dietLength = textLength(specimen.diet)
-    const featureLength = textLength(specimen.features)
 
     return {
       id,
       specimen,
       order: orderIndex + 1,
       clickCount,
-      orderKey: mod(orderIndex - (dietLength % 5), 5),
-      clickKey: mod(clickCount - 2 - (featureLength % 6), 6),
+      orderCode,
+      orderKey: mod(orderIndex - orderCode, 5),
+      clickCode,
+      clickKey: mod(clickCount - 2 - clickCode, 6),
     }
   })
 

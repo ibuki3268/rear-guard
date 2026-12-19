@@ -153,6 +153,7 @@ export function createRoom(): Room {
     skylightGlass: glow(0xeef4ff, 1.6),
     transom: glow(0xffe2b0, 0.8),
     transomBar: std(0xe8dfca, 0.55),
+    exit: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
   }
 
   // 木目（Poly Haven の素材、woodTextures.ts）
@@ -327,6 +328,9 @@ export function createRoom(): Room {
     transom.name = 'transom'
     addTransomDecoration(g, w / 2, rectH)
   }
+
+  const exitLight = mesh(group, new THREE.PlaneGeometry(8, 8), mat.exit, 0, 2.5, -8)
+  exitLight.name = 'exit-white'
 
   /**
    * 明かり取りの飾り（参考写真：レンガのアーチの扇窓）。

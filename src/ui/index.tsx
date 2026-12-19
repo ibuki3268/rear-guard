@@ -3,7 +3,7 @@
 //
 // main.tsx からの使い方:
 //   <Ui bus={events} clock={clock} debug={config.debug} game={game} />
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { Clock, GameEventBus, GameEvents, SessionType } from '../contracts'
 import type { GameFlow } from '../game'
 import type { EscapePuzzle } from '../game/escapePuzzle'
@@ -75,7 +75,7 @@ export function Ui({
     setScreen('transition')
   }
 
-  const returnToTitle = () => {
+  const returnToTitle = useCallback(() => {
     onReturnTitle()
     game.setSessionType('gallery')
     setSessionType('gallery')
@@ -83,7 +83,7 @@ export function Ui({
     setCluesOpen(false)
     setKeepGuideDuringTransition(false)
     setScreen('title')
-  }
+  }, [game, onReturnTitle])
 
   return (
     <>

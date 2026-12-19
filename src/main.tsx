@@ -24,7 +24,7 @@ import { createCameraRig } from './three/cameraRig'
 import { createPointerInput } from './three/input'
 import { createRoom } from './three/room'
 import { createGameFlow } from './game'
-import { createEscapePuzzle, type EscapePuzzle } from './game/escapePuzzle'
+import { createEscapeRun } from './game/escapeRun'
 import { Ui } from './ui'
 
 // ---- 注入するもの ----------------------------------------------------------
@@ -87,76 +87,25 @@ const rig = createCameraRig(camera, config, shakeRng)
 // createGameFlow は作った時点で最初の mode:changed（attract）を出すので、購読はその前に置く
 events.on('mode:changed', ({ to }) => rig.setMode(to))
 const game = createGameFlow({ config, clock, rng, bus: events })
-let escapePuzzle: EscapePuzzle | null = null
-let escapeStep = 0
-let escapeMistakes = 0
-let escapeActiveId: ExhibitId | null = null
-let escapeClickCount = 0
-let escapePlayerName = ''
-let escapeFinished = false
+const escapeRun = createEscapeRun({ rng, bus: events, clock })
+const ESCAPE_DOOR_PAUSE_MS = 2_000
+let escapeDoorTimer: number | undefined
 
-function emitEscapeState(
-  status: 'playing' | 'escaped' | 'bad-end' = 'playing',
-  notice: string | null = null,
-): void {
-  events.emit('escape:changed', {
-    status,
-    step: escapeStep,
-    mistakes: escapeMistakes,
-    activeId: escapeActiveId,
-    clickCount: escapeClickCount,
-    playerName: escapePlayerName,
-    notice,
-  })
-}
-
-function beginEscape(playerName: string): void {
-  escapePuzzle = createEscapePuzzle(rng)
-  escapeStep = 0
-  escapeMistakes = 0
-  escapeActiveId = null
-  escapeClickCount = 0
-  escapePlayerName = playerName
-  escapeFinished = false
-  emitEscapeState()
+function cancelEscapeDoorTimer(): void {
+  if (escapeDoorTimer === undefined) return
+  window.clearTimeout(escapeDoorTimer)
+  escapeDoorTimer = undefined
 }
 
 function finishEscapeAttempt(): void {
-  if (game.sessionType !== 'escape' || escapeFinished || !escapePuzzle || !escapeActiveId) return
-
-  const id = escapeActiveId
-  const clickCount = escapeClickCount
-  escapeActiveId = null
-  escapeClickCount = 0
-  const expectedId = escapePuzzle.orderedIds[escapeStep]
-  const expected = escapePuzzle.entries.find((entry) => entry.id === expectedId)
-  if (!expected) throw new Error(`脱出謎の正解データがありません: ${expectedId}`)
-
-  if (id === expectedId && clickCount === expected.clickCount) {
-    escapeStep++
-    if (escapeStep === escapePuzzle.orderedIds.length) {
-      escapeFinished = true
-      room.openDoor()
-      emitEscapeState('playing', 'すべての手順を確認しました。出口へ向かいます。')
-      rig.leaveRoom(() => emitEscapeState('escaped'))
-      return
-    }
-    emitEscapeState('playing', '正解。次の作品を確認してください。')
-    return
-  }
-
-  escapeMistakes++
-  if (escapeMistakes >= 3) {
-    escapeFinished = true
-    emitEscapeState('bad-end', 'あなたは新しい展示品として収蔵されました。')
-    return
-  }
-
-  const notice = escapeMistakes === 2
-    ? '警告。次の誤答で、あなた自身が標本になります。'
-    : '誤った手順です。展示から離れて、手掛かりを確認してください。'
-  events.emit('broadcast', { text: notice, at: clock.now() })
-  emitEscapeState('playing', notice)
+  const result = escapeRun.finishAttempt()
+  if (result !== 'escaped') return
+  escapeDoorTimer = window.setTimeout(() => {
+    escapeDoorTimer = undefined
+    if (game.sessionType !== 'escape' || !escapeRun.finished) return
+    room.openDoor()
+    rig.leaveRoom(() => escapeRun.complete())
+  }, ESCAPE_DOOR_PAUSE_MS)
 }
 
 /** 展示物を床の (x, z) に置き、rotY だけ回す（正面は +Z） */
@@ -197,12 +146,7 @@ const touchedThisPlay = new Set<ExhibitId>()
 events.on('mode:changed', ({ to }) => {
   if (to === 'attract') {
     touchedThisPlay.clear()
-    escapePuzzle = null
-    escapeStep = 0
-    escapeMistakes = 0
-    escapeActiveId = null
-    escapeClickCount = 0
-    escapeFinished = false
+    escapeRun.reset()
     for (const e of legacyExhibits) e.reset()
   } else if (to === 'play') {
     for (const e of legacyExhibits) if (!touchedThisPlay.has(e.id)) e.reset()
@@ -242,20 +186,12 @@ const input = createPointerInput({
   onPick(exhibit) {
     if (!attractStarted) return
     if (game.sessionType === 'escape') {
-      if (escapeFinished) return
-      if (!escapePuzzle) beginEscape(escapePlayerName)
-      if (escapeActiveId && escapeActiveId !== exhibit.id) finishEscapeAttempt()
-      if (escapeFinished) return
+      if (!escapeRun.selectExhibit(exhibit.id)) return
     }
     const count = game.touch(exhibit.id)
     if (count <= 0) return
     if (game.sessionType === 'escape') {
-      if (escapeActiveId !== exhibit.id) {
-        escapeActiveId = exhibit.id
-        escapeClickCount = 0
-      }
-      escapeClickCount++
-      emitEscapeState()
+      escapeRun.registerClick()
     }
     touchedThisPlay.add(exhibit.id)
     rig.focus(
@@ -273,9 +209,6 @@ const input = createPointerInput({
   onInfo() {
     if (game.sessionType === 'escape') events.emit('clues:open', { open: true })
   },
-  onMiss() {
-    if (game.sessionType === 'escape') rig.releaseFocus()
-  },
 })
 
 function resize(): void {
@@ -289,7 +222,7 @@ window.addEventListener('resize', resize)
 resize()
 
 window.addEventListener('keydown', (event) => {
-  if (event.key.toLowerCase() === 'r') game.reset()
+  if (event.key.toLowerCase() === 'r' && game.sessionType === 'gallery') game.reset()
 })
 
 // 描画ループ。展示物1点のエラーでループを止めない（同じ展示物のエラーは1回だけ出す）
@@ -366,29 +299,25 @@ createRoot(uiRoot).render(
       clock={clock}
       debug={config.debug}
       game={game}
-      getEscapePuzzle={() => escapePuzzle}
+      getEscapePuzzle={() => escapeRun.puzzle}
       onRetry={() => {
+        const playerName = escapeRun.playerName
         rig.releaseFocus()
+        cancelEscapeDoorTimer()
         game.reset()
         room.closeDoor()
         rig.reset()
-        beginEscape(escapePlayerName)
+        escapeRun.start(playerName)
         attractStarted = true
         nextDemoAt = clock.now() + demoIntervalMs
       }}
       onReturnTitle={() => {
         rig.releaseFocus()
+        cancelEscapeDoorTimer()
         game.reset()
         game.setSessionType('gallery')
         room.closeDoor()
         rig.reset()
-        escapePuzzle = null
-        escapeStep = 0
-        escapeMistakes = 0
-        escapeActiveId = null
-        escapeClickCount = 0
-        escapePlayerName = ''
-        escapeFinished = false
         attractStarted = false
         lastDemo?.reset()
         lastDemo = undefined
@@ -397,11 +326,8 @@ createRoot(uiRoot).render(
       }}
       onStartAttract={(playerName) => {
         attractStarted = true
-        if (game.sessionType === 'escape') beginEscape(playerName)
-        else {
-          escapePuzzle = null
-          escapeFinished = false
-        }
+        if (game.sessionType === 'escape') escapeRun.start(playerName)
+        else escapeRun.reset()
         nextDemoAt = clock.now() + demoIntervalMs
       }}
     />

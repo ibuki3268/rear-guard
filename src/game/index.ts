@@ -158,7 +158,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
           }
         })
       }
-      if (source === 'visitor') {
+      if (source === 'visitor' && sessionType === 'gallery') {
         void postLog({
           event: 'exhibit:touched',
           exhibit: id,
@@ -186,7 +186,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       resetPlay()
     },
     update(now, lastActivityAt) {
-      if (disposed || mode === 'attract') return
+      if (disposed || mode === 'attract' || sessionType === 'escape') return
       if (now - lastActivityAt >= config.idleResetMs) resetPlay()
     },
     dispose() {

@@ -16,7 +16,6 @@ export interface PointerInputOptions {
   occluders: readonly THREE.Object3D[]
   onPick(exhibit: Exhibit, point: THREE.Vector3): void
   onInfo?(exhibit: Exhibit): void
-  onMiss?(): void
 }
 
 export interface PointerInput {
@@ -30,7 +29,7 @@ export interface PointerInput {
 }
 
 export function createPointerInput(options: PointerInputOptions): PointerInput {
-  const { element, camera, clock, exhibits, occluders, onPick, onInfo, onMiss } = options
+  const { element, camera, clock, exhibits, occluders, onPick, onInfo } = options
   const pointer = { x: 0, y: 0 }
   let lastActivityAt = clock.now()
 
@@ -90,10 +89,7 @@ export function createPointerInput(options: PointerInputOptions): PointerInput {
   const onDown = (e: PointerEvent) => {
     if (e.button !== 0 || !updatePointer(e)) return
     const hit = hitTest(pointer.x, pointer.y)
-    if (!hit) {
-      onMiss?.()
-      return
-    }
+    if (!hit) return
     if (hit.kind === 'occluder') return
     try {
       if (hit.kind === 'info') onInfo?.(hit.exhibit)

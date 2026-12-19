@@ -141,7 +141,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       if (enteredPlay) {
         const transitionAt = at()
         queueMicrotask(() => {
-          if (playGeneration === transitionGeneration && mode !== 'attract') {
+          if (playGeneration === transitionGeneration && mode === 'play') {
             bus.emit('mode:changed', { from: 'attract', to: 'play', at: transitionAt })
           }
         })

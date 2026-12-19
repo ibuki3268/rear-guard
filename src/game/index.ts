@@ -1,0 +1,164 @@
+import type { Config } from '../config'
+import type {
+  ExhibitId,
+  GameEventBus,
+  Rng,
+  Clock,
+  Mode,
+} from '../contracts'
+import { fetchLines, fetchSpecimen, postLog, type Line } from '../data/api'
+
+export const ALL_EXHIBIT_IDS: readonly ExhibitId[] = [
+  'vase',
+  'statue',
+  'aquarium',
+  'painting',
+  'dino',
+]
+
+export interface GameFlow {
+  readonly mode: Mode
+  touch(id: ExhibitId): number
+  reset(): void
+  update(now: number, lastActivityAt: number): void
+  dispose(): void
+}
+
+export interface GameFlowOptions {
+  config: Readonly<Config>
+  clock: Clock
+  rng: Rng
+  bus: GameEventBus
+}
+
+function clampAnger(level: number): number {
+  if (!Number.isFinite(level)) return 0
+  return Math.min(3, Math.max(0, Math.floor(level)))
+}
+
+function trimLine(text: string): string {
+  const chars = Array.from(text.trim())
+  if (chars.length === 0) return ''
+  return chars.length > 80 ? `${chars.slice(0, 79).join('')}…` : chars.join('')
+}
+
+export function createGameFlow(options: GameFlowOptions): GameFlow {
+  const { config, clock, rng, bus } = options
+  let mode: Mode = 'attract'
+  let anger = 0
+  let playStartedAt = 0
+  let lines: Line[] = []
+  const perExhibit = new Map<ExhibitId, number>()
+  const touched = new Set<ExhibitId>()
+  let disposed = false
+
+  const at = () => clock.now()
+
+  void fetchLines(undefined, config.apiTimeoutMs).then((loaded) => {
+    if (!disposed) lines = loaded
+  })
+
+  bus.emit('mode:changed', { from: 'attract', to: 'attract', at: at() })
+
+  function setMode(from: Mode, to: Mode): void {
+    if (from === to) return
+    mode = to
+    bus.emit('mode:changed', { from, to, at: at() })
+  }
+
+  function setAnger(next: number): void {
+    const normalized = clampAnger(next)
+    if (normalized === anger) return
+    anger = normalized
+    bus.emit('anger:changed', { level: anger, at: at() })
+  }
+
+  function broadcastFor(id: ExhibitId): void {
+    const candidates = lines.filter((line) =>
+      line.tag === id && clampAnger(line.anger) === anger,
+    )
+    const pool = candidates.length
+      ? candidates
+      : lines.filter((line) =>
+        line.tag === 'common' && clampAnger(line.anger) === anger,
+      )
+    const fallback = lines.find((line) => line.tag === 'common' && clampAnger(line.anger) === 0)
+    const line = pool.length
+      ? pool[Math.floor(rng.next() * pool.length)]
+      : fallback
+    if (!line) return
+    const text = trimLine(line.text)
+    if (text) bus.emit('broadcast', { text, at: at() })
+  }
+
+  function resetPlay(): void {
+    const from = mode
+    perExhibit.clear()
+    touched.clear()
+    setAnger(0)
+    setMode(from, 'attract')
+  }
+
+  return {
+    get mode() {
+      return mode
+    },
+    touch(id) {
+      if (disposed || mode === 'result') return -1
+
+      let enteredPlay = false
+      if (mode === 'attract') {
+        mode = 'play'
+        setAnger(0)
+        playStartedAt = at()
+        enteredPlay = true
+      }
+
+      const count = (perExhibit.get(id) ?? 0) + 1
+      perExhibit.set(id, count)
+      touched.add(id)
+
+      const total = [...perExhibit.values()].reduce((sum, value) => sum + value, 0)
+      setAnger(clampAnger(Math.floor(total / 3)))
+
+      bus.emit('exhibit:touched', { id, count, at: at() })
+      if (enteredPlay) {
+        const transitionAt = at()
+        queueMicrotask(() => {
+          if (mode !== 'attract') {
+            bus.emit('mode:changed', { from: 'attract', to: 'play', at: transitionAt })
+          }
+        })
+      }
+      void postLog({
+        event: 'exhibit:touched',
+        exhibit: id,
+        anger,
+        elapsed_ms: Math.max(0, Math.floor(at() - playStartedAt)),
+      }, config.apiTimeoutMs)
+      broadcastFor(id)
+
+      if (ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {
+        setMode(mode, 'result')
+        const seed = Math.floor(rng.next() * 0x100000000)
+        void fetchSpecimen(seed, rng, config.apiTimeoutMs).then((specimen) => {
+          if (disposed || mode !== 'result') return
+          const text = trimLine(`本日の展示物は「${specimen.name}」です。`)
+          if (text) bus.emit('broadcast', { text, at: at() })
+        })
+      }
+
+      return count
+    },
+    reset() {
+      resetPlay()
+    },
+    update(now, lastActivityAt) {
+      if (disposed || mode === 'attract') return
+      if (now - lastActivityAt >= config.idleResetMs) resetPlay()
+    },
+    dispose() {
+      disposed = true
+    },
+  }
+}

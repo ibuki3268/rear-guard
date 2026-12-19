@@ -278,7 +278,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
       roughness: 0.1,
     })
   );
-  const bubbleInst = new THREE.InstancedMesh(bubbleGeo, bubbleMat, bubbleCount);
+  const bubbleInst = track(new THREE.InstancedMesh(bubbleGeo, bubbleMat, bubbleCount));
   const bubblePos = Array.from({ length: bubbleCount }, () => ({
     x: (rand() - 0.5) * (width - 0.3),
     y: 0.25 + rand() * (height - 0.2),
@@ -371,7 +371,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
       alarmLight.intensity = Math.sin(elapsed * 22) > 0 ? 4.0 : 0.4;
       glassMat.color.setHex(Math.sin(elapsed * 22) > 0 ? 0xffbbbb : 0xbce6f5);
     } else {
-      alarmLight.intensity = THREE.MathUtils.lerp(alarmLight.intensity, 0, dt * 5);
+      alarmLight.intensity = THREE.MathUtils.lerp(alarmLight.intensity, 0, Math.min(1, dt * 5));
       glassMat.color.setHex(0xbce6f5);
     }
 
@@ -385,7 +385,10 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
 
     for (const f of fishes) {
       f.angle += f.speed * speedBoost * dt;
-      const rx = THREE.MathUtils.lerp(f.baseRadius * 1.45, 0.22, gather);
+      const rx = Math.min(
+        THREE.MathUtils.lerp(f.baseRadius * 1.45, 0.22, gather),
+        width / 2 - 0.2
+      );
       const rz = THREE.MathUtils.lerp(0.28, 0.14, gather);
       const panicY = gather * Math.sin(elapsed * 18 + f.phase) * 0.14;
       f.mesh.position.set(

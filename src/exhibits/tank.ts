@@ -2011,7 +2011,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
         varying vec3 vWorldNormal;
         varying vec3 vWorldPos;
         varying float vVisible;
-        void main() {
+        void main() 
           float isLeak = step(1.5, aBubbleMeta.y);
           vVisible = mix(1.0, uCracked, isLeak);
 
@@ -2431,7 +2431,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
     bubblePhase += safeDt * (1.0 + gather * 4.4);
     waterPhase += safeDt * (1.0 + gather * 3.8);
 
-    // 1. 水槽ガタガタ揺れ（親シーンの group.position を守るため contentRoot を揺らす）
+    // 1. 水槽ガタガタ揺れ（親のシーンの group.position を守るため contentRoot を揺らす）
     if (shakeAmount > 0.001) {
       contentRoot.position.x = Math.sin(elapsed * 62) * 0.042 * shakeAmount;
       contentRoot.position.y = Math.abs(Math.cos(elapsed * 46)) * 0.018 * shakeAmount;
@@ -2445,7 +2445,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
     const targetAlarm = isCracked && reactionTimer > 0 ? (Math.sin(elapsed * 22) > 0 ? 1.0 : 0.15) : 0.0;
     currentAlarm = THREE.MathUtils.lerp(currentAlarm, targetAlarm, Math.min(1, safeDt * 18));
 
-    // 3. スカラー uniform 更新のみ（CPUループ＆bufferSubData ゼロ）
+    // 3. スカラー uniform 更新のみ（CPUループ＆bufferSubData ゼロ！）
     ledMat.uniforms.uAlarm.value = currentAlarm;
     backdropMat.uniforms.uTime.value = elapsed;
     backdropMat.uniforms.uAlarm.value = currentAlarm;

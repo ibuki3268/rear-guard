@@ -15,7 +15,7 @@ const CHIME_GAIN = 0.32
 /** 反響の長さ（秒）と戻りの量。館内放送らしい、広い場所の響き */
 const REVERB_SEC = 2.4
 const REVERB_WET = 0.55
-/** 前のチャイムの最後の音が鳴ってから、次を受け付けるまでの間（秒） */
+/** 前のチャイムの最後の音が鳴り終わってから、次を受け付けるまでの間（秒） */
 const REST_SEC = 0.6
 /** 指数で変化させるときの「ほぼ無音」 */
 const SILENT = 0.0001
@@ -58,16 +58,16 @@ export function createChime(out: AudioOutput, rng: Rng): Chime {
   wet.gain.value = REVERB_WET
   reverb.connect(wet).connect(bus)
 
-  /** 歪み（怒ったとき用）。段階ごとに作り直さず、曲線だけ差し替える */
-  const shaper = ctx.createWaveShaper()
-  shaper.oversample = '2x'
-  shaper.connect(bus)
-  shaper.connect(reverb)
-
   let busyUntil = 0
   let disposed = false
+  /** 鳴っている途中のチャイムの歪み。片付けで外す */
+  const shapers = new Set<WaveShaperNode>()
 
-  function setDrive(drive: number): void {
+  /**
+   * 歪み（怒ったとき用）。チャイムごとに作る。1つを使い回して曲線を差し替えると、
+   * 鳴っている途中の音の歪み方が急に変わってプツッと鳴るため
+   */
+  function createShaper(drive: number): WaveShaperNode {
     const n = 256
     const curve = new Float32Array(n)
     const k = drive * 40
@@ -75,11 +75,24 @@ export function createChime(out: AudioOutput, rng: Rng): Chime {
       const x = (i / (n - 1)) * 2 - 1
       curve[i] = k > 0 ? ((1 + k) * x) / (1 + k * Math.abs(x)) : x
     }
+    const shaper = ctx.createWaveShaper()
+    shaper.oversample = '2x'
     shaper.curve = curve
+    shaper.connect(bus)
+    shaper.connect(reverb)
+    shapers.add(shaper)
+    return shaper
   }
 
-  /** 鐘の1音：基音と、少し濁った2つ目の音、鐘らしい高い倍音（整数倍でない） */
-  function strike(freq: number, t: number, style: ChimeStyle, level: number): void {
+  /** 鐘の1音：基音と、少し濁った2つ目の音、鐘らしい高い倍音（整数倍でない）。鳴り終わったら onEnd を呼ぶ */
+  function strike(
+    shaper: WaveShaperNode,
+    freq: number,
+    t: number,
+    style: ChimeStyle,
+    level: number,
+    onEnd?: () => void,
+  ): void {
     const end = t + style.ring
     const env = ctx.createGain()
     env.gain.setValueAtTime(SILENT, t)
@@ -121,6 +134,7 @@ export function createChime(out: AudioOutput, rng: Rng): Chime {
     // 鳴り終わったらつなぎを外す
     beat.onended = () => {
       for (const node of nodes) node.disconnect()
+      onEnd?.()
     }
   }
 
@@ -131,19 +145,27 @@ export function createChime(out: AudioOutput, rng: Rng): Chime {
       if (now < busyUntil) return
       const level = Number.isFinite(anger) ? Math.floor(anger) : 0
       const style = STYLES[Math.min(STYLES.length - 1, Math.max(0, level))]
-      setDrive(style.drive)
+      const shaper = createShaper(style.drive)
       const t0 = now + 0.02
+      const last = style.notes.length - 1
       style.notes.forEach((semi, i) => {
         const freq = ROOT_HZ * Math.pow(2, (semi + style.shift) / 12)
-        // 最後の音を少しだけ強く
-        strike(freq, t0 + i * style.gap, style, i === style.notes.length - 1 ? 0.5 : 0.4)
+        // 最後の音を少しだけ強く。最後の音が鳴り終わったら、このチャイムの歪みを外す
+        const onEnd = i === last ? () => {
+          shaper.disconnect()
+          shapers.delete(shaper)
+        } : undefined
+        strike(shaper, freq, t0 + i * style.gap, style, i === last ? 0.5 : 0.4, onEnd)
       })
-      busyUntil = t0 + (style.notes.length - 1) * style.gap + REST_SEC
+      // 最後の音の余韻が消えるまで、次のチャイムは鳴らさない
+      busyUntil = t0 + last * style.gap + style.ring + REST_SEC
     },
 
     dispose() {
       disposed = true
-      for (const node of [shaper, reverb, wet, bus]) node.disconnect()
+      for (const shaper of shapers) shaper.disconnect()
+      shapers.clear()
+      for (const node of [reverb, wet, bus]) node.disconnect()
     },
   }
 }

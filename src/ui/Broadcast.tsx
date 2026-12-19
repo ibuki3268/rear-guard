@@ -10,7 +10,10 @@ import './broadcast.css'
 const BASE_MS = 2200
 /** 1文字ごとに足す表示時間 ms（読む時間） */
 const PER_CHAR_MS = 90
-/** 表示時間の上限 ms */
+/**
+ * 読む時間の上限 ms。文字が浮かび上がるまでの時間（displayMs の reveal）は、この外に足す。
+ * なので表示時間全体の上限は、MAX_MS + TEXT_DELAY_MS + MAX_CHARS × CHAR_STEP_MS[0]（約 10.9 秒）
+ */
 const MAX_MS = 7000
 /** 消えるアニメーションの長さ ms（broadcast.css の bc-out と揃える） */
 const FADE_MS = 400

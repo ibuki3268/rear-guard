@@ -6,7 +6,9 @@
 // くしゃみの瞬間を知らせるイベントは無いので、像と同じ決まりで時刻を計算して合わせる。
 //   - 吸い込み中にもう一度触っても、くしゃみは早まらない（同じくしゃみのまま）
 //   - 6回目以降は長く吸い込んで木っ端みじんになる。しぶきも多い
-//   - 砕けて戻るまで（約6秒。砕けている間に触ると延びる）は、触ってもくしゃみをしない
+//   - 一度砕けたら、そのプレイの間はもう濡らさない（呼び込みに戻ると元どおり）。
+//     像は画面の1コマごとに時間を進めるので、実時間で「いつ元に戻ったか」を計算するとずれる。
+//     ずれて、砕けたままの像を触ったのに濡れることがないよう、時刻では判断しない
 // 呼び込みの実演はイベントを出さないので、ここでは濡れない。
 import { type CSSProperties, useEffect, useState } from 'react'
 import type { GameEventBus } from '../contracts'
@@ -18,12 +20,6 @@ const INHALE_MS = 550
 const SHATTER_INHALE_MS = 1100
 /** 何回目から木っ端みじんか（marbleBust.ts の SHATTER_AT と揃える） */
 const SHATTER_AT = 6
-/** 砕けてから巻き戻り始めるまで ms（marbleBust.ts の REASSEMBLE_AFTER） */
-const REASSEMBLE_MS = 5000
-/** 砕けている間に触ると、巻き戻りがここまで延びる ms（marbleBust.ts の touch の 2.5） */
-const HOP_DELAY_MS = 2500
-/** 巻き戻りの長さ ms（marbleBust.ts の REWIND）。この間に触ってもくしゃみしない */
-const REWIND_MS = 1000
 
 /** 水滴の数（ふつう・木っ端みじん）。ふつうのくしゃみは回数で増える（GROW_UNTIL・GROW_MAX） */
 const DROPS = { normal: 22, big: 36 }
@@ -151,8 +147,8 @@ export function LensSplash({ bus }: { bus: GameEventBus }) {
     let seq = 0
     /** くしゃみが出る時刻。それまでの連打は同じくしゃみ */
     let sneezeAt = -Infinity
-    /** 砕けている間（この時刻まで）はくしゃみをしない */
-    let shatteredUntil = -Infinity
+    /** このプレイで砕けたか。砕けたら、呼び込みに戻るまで濡らさない */
+    let shattered = false
     const timers = new Set<ReturnType<typeof setTimeout>>()
 
     const show = (splash: Splash, replace: boolean) => {
@@ -168,32 +164,25 @@ export function LensSplash({ bus }: { bus: GameEventBus }) {
     }
 
     const offTouched = bus.on('exhibit:touched', ({ id, count, at }) => {
-      if (id !== 'statue') return
+      if (id !== 'statue' || shattered) return
       const big = count >= SHATTER_AT
       if (at < sneezeAt) {
         // 吸い込み中の6回目：同じ時刻に、木っ端みじんのしぶきで出し直す
-        if (big && at >= shatteredUntil) {
-          shatteredUntil = sneezeAt + REASSEMBLE_MS + REWIND_MS
+        if (big) {
+          shattered = true
           show(makeSplash(++seq, sneezeAt - at, true, at ^ (count * 0x9e3779b1), count), true)
-        }
-        return
-      }
-      if (at < shatteredUntil) {
-        // 砕けている間に触ると、像は元に戻るのを遅らせる（巻き戻り中は遅らせない）
-        if (at < shatteredUntil - REWIND_MS) {
-          shatteredUntil = Math.max(shatteredUntil, at + HOP_DELAY_MS + REWIND_MS)
         }
         return
       }
       const delay = big ? SHATTER_INHALE_MS : INHALE_MS
       sneezeAt = at + delay
-      if (big) shatteredUntil = sneezeAt + REASSEMBLE_MS + REWIND_MS
+      if (big) shattered = true
       show(makeSplash(++seq, delay, big, at ^ (count * 0x9e3779b1), count), false)
     })
 
-    // 呼び込みに戻ると像はすぐ元に戻る
+    // 呼び込みに戻ると像はすぐ元に戻る。次のプレイではまた濡れる
     const offMode = bus.on('mode:changed', ({ to }) => {
-      if (to === 'attract') shatteredUntil = -Infinity
+      if (to === 'attract') shattered = false
     })
 
     return () => {

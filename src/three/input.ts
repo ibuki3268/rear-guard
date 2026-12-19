@@ -15,6 +15,8 @@ export interface PointerInputOptions {
   /** クリックを遮る物 */
   occluders: readonly THREE.Object3D[]
   onPick(exhibit: Exhibit, point: THREE.Vector3): void
+  onInfo?(exhibit: Exhibit): void
+  onMiss?(): void
 }
 
 export interface PointerInput {
@@ -28,7 +30,7 @@ export interface PointerInput {
 }
 
 export function createPointerInput(options: PointerInputOptions): PointerInput {
-  const { element, camera, clock, exhibits, occluders, onPick } = options
+  const { element, camera, clock, exhibits, occluders, onPick, onInfo, onMiss } = options
   const pointer = { x: 0, y: 0 }
   let lastActivityAt = clock.now()
 
@@ -36,12 +38,20 @@ export function createPointerInput(options: PointerInputOptions): PointerInput {
   const ndc = new THREE.Vector2()
 
   /** ポインタの下で最初に当たった物。展示物なら返し、遮蔽物や何もなければ null */
-  function hitTest(x: number, y: number): { exhibit: Exhibit; point: THREE.Vector3 } | null {
+  function hitTest(
+    x: number,
+    y: number,
+  ): { exhibit: Exhibit; point: THREE.Vector3; kind: 'exhibit' | 'info' } | null {
     const owner = new Map<THREE.Object3D, Exhibit>()
+    const infoOwner = new Map<THREE.Object3D, Exhibit>()
     const targets: THREE.Object3D[] = [...occluders]
     for (const exhibit of exhibits) {
       for (const t of exhibit.hitTargets) {
         owner.set(t, exhibit)
+        targets.push(t)
+      }
+      for (const t of exhibit.infoTargets ?? []) {
+        infoOwner.set(t, exhibit)
         targets.push(t)
       }
     }
@@ -51,8 +61,10 @@ export function createPointerInput(options: PointerInputOptions): PointerInput {
     if (!first) return null
     // 当たった子から親へ辿り、登録された hitTarget を探す
     for (let o: THREE.Object3D | null = first.object; o; o = o.parent) {
+      const infoExhibit = infoOwner.get(o)
+      if (infoExhibit) return { exhibit: infoExhibit, point: first.point, kind: 'info' }
       const exhibit = owner.get(o)
-      if (exhibit) return { exhibit, point: first.point }
+      if (exhibit) return { exhibit, point: first.point, kind: 'exhibit' }
     }
     return null
   }
@@ -73,9 +85,13 @@ export function createPointerInput(options: PointerInputOptions): PointerInput {
   const onDown = (e: PointerEvent) => {
     if (e.button !== 0 || !updatePointer(e)) return
     const hit = hitTest(pointer.x, pointer.y)
-    if (!hit) return
+    if (!hit) {
+      onMiss?.()
+      return
+    }
     try {
-      onPick(hit.exhibit, hit.point)
+      if (hit.kind === 'info') onInfo?.(hit.exhibit)
+      else onPick(hit.exhibit, hit.point)
     } catch (error) {
       console.error(`[input] onPick for ${hit.exhibit.id} threw`, error)
     }

@@ -4,25 +4,60 @@
 // main.tsx からの使い方:
 //   <Ui bus={events} clock={clock} debug={config.debug} game={game} />
 import { useEffect, useState } from 'react'
-import type { Clock, GameEventBus } from '../contracts'
+import type { Clock, GameEventBus, GameEvents, SessionType } from '../contracts'
 import type { GameFlow } from '../game'
+import type { EscapePuzzle } from '../game/escapePuzzle'
 import { Broadcast } from './Broadcast'
 import { DevPanel } from './DevPanel'
+import { EscapeOverlay } from './EscapeOverlay'
 import { GuideScreen } from './GuideScreen'
 import { LensSplash } from './LensSplash'
 import { Progress } from './Progress'
 import { TitleScreen } from './TitleScreen'
 import { WelcomeTransition } from './WelcomeTransition'
 
-export function Ui({ bus, clock, debug, game, onStartAttract }: {
+export function Ui({
+  bus,
+  clock,
+  debug,
+  game,
+  getEscapePuzzle,
+  onRetry,
+  onReturnTitle,
+  onStartAttract,
+}: {
   bus: GameEventBus
   clock: Clock
   debug: boolean
   game: GameFlow
-  onStartAttract(): void
+  getEscapePuzzle(): EscapePuzzle | null
+  onRetry(): void
+  onReturnTitle(): void
+  onStartAttract(playerName: string): void
 }) {
   const [screen, setScreen] = useState<'title' | 'guide' | 'transition' | 'exhibition'>('title')
   const [keepGuideDuringTransition, setKeepGuideDuringTransition] = useState(false)
+  const [sessionType, setSessionType] = useState<SessionType>('gallery')
+  const [escapeState, setEscapeState] = useState<GameEvents['escape:changed'] | null>(null)
+  const [cluesOpen, setCluesOpen] = useState(false)
+
+  useEffect(() => {
+    const offEscape = bus.on('escape:changed', (state) => setEscapeState(state))
+    const offClues = bus.on('clues:open', () => {
+      if (sessionType === 'escape' && screen === 'exhibition') setCluesOpen(true)
+    })
+    const offMode = bus.on('mode:changed', ({ to }) => {
+      if (to === 'attract') {
+        setEscapeState(null)
+        setCluesOpen(false)
+      }
+    })
+    return () => {
+      offEscape()
+      offClues()
+      offMode()
+    }
+  }, [bus, screen, sessionType])
 
   useEffect(() => {
     if (screen !== 'transition') return
@@ -34,10 +69,20 @@ export function Ui({ bus, clock, debug, game, onStartAttract }: {
     }
   }, [screen])
 
-  const startAttract = () => {
-    onStartAttract()
+  const startAttract = (playerName: string) => {
+    onStartAttract(playerName)
     setKeepGuideDuringTransition(true)
     setScreen('transition')
+  }
+
+  const returnToTitle = () => {
+    onReturnTitle()
+    game.setSessionType('gallery')
+    setSessionType('gallery')
+    setEscapeState(null)
+    setCluesOpen(false)
+    setKeepGuideDuringTransition(false)
+    setScreen('title')
   }
 
   return (
@@ -45,13 +90,40 @@ export function Ui({ bus, clock, debug, game, onStartAttract }: {
       {/* 水滴は字幕より奥に置く（字幕がぼけないように） */}
       <LensSplash bus={bus} />
       <Broadcast bus={bus} />
-      <Progress bus={bus} />
+      <Progress bus={bus} sessionType={sessionType} />
+      {screen === 'exhibition' && (
+        <EscapeOverlay
+          state={escapeState}
+          puzzle={getEscapePuzzle()}
+          cluesOpen={cluesOpen}
+          onCloseClues={() => setCluesOpen(false)}
+          onRetry={() => {
+            setCluesOpen(false)
+            onRetry()
+          }}
+        />
+      )}
       {debug && screen === 'exhibition' && <DevPanel bus={bus} clock={clock} game={game} />}
-      {screen === 'title' && <TitleScreen onStart={() => setScreen('guide')} />}
+      {screen === 'title' && (
+        <TitleScreen
+          onStart={(type) => {
+            game.setSessionType(type)
+            setSessionType(type)
+            setEscapeState(null)
+            setCluesOpen(false)
+            setScreen('guide')
+          }}
+        />
+      )}
       {(screen === 'guide' || (screen === 'transition' && keepGuideDuringTransition)) && (
-        <GuideScreen onAccept={startAttract} />
+        <GuideScreen sessionType={sessionType} onAccept={startAttract} />
       )}
       {screen === 'transition' && <WelcomeTransition />}
+      {screen === 'exhibition' && (
+        <button className="return-to-title" type="button" onClick={returnToTitle}>
+          タイトルへ戻る
+        </button>
+      )}
     </>
   )
 }

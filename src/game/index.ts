@@ -5,6 +5,7 @@ import type {
   Rng,
   Clock,
   Mode,
+  SessionType,
 } from '../contracts'
 import { bundledLines, fetchLines, fetchSpecimen, postLog, type Line } from '../data/api'
 
@@ -18,6 +19,8 @@ export const ALL_EXHIBIT_IDS: readonly ExhibitId[] = [
 
 export interface GameFlow {
   readonly mode: Mode
+  readonly sessionType: SessionType
+  setSessionType(type: SessionType): void
   start(): void
   touch(id: ExhibitId, source?: 'visitor' | 'debug'): number
   reset(): void
@@ -46,6 +49,7 @@ function trimLine(text: string): string {
 export function createGameFlow(options: GameFlowOptions): GameFlow {
   const { config, clock, rng, bus } = options
   let mode: Mode = 'attract'
+  let sessionType: SessionType = 'gallery'
   let anger = 0
   let playStartedAt = 0
   let lines: Line[] = [...bundledLines]
@@ -114,6 +118,12 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
     get mode() {
       return mode
     },
+    get sessionType() {
+      return sessionType
+    },
+    setSessionType(type) {
+      sessionType = type
+    },
     start() {
       if (disposed || mode !== 'attract') return
       const from = mode
@@ -159,7 +169,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       broadcastFor(id)
 
       // 結果に入るのは、全部そろった最初の1回だけ（結果の中で触っても、入り直さない）
-      if (mode !== 'result' && ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {
+      if (sessionType === 'gallery' && mode !== 'result' && ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {
         setMode(mode, 'result')
         const seed = Math.floor(rng.next() * 0x100000000)
         const resultGeneration = playGeneration

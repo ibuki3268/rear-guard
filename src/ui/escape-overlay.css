@@ -1,0 +1,244 @@
+.escape-hud {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: min(250px, calc(100vw - 32px));
+  padding: 14px 18px;
+  border: 1px solid rgba(201, 164, 92, 0.75);
+  background: rgba(18, 14, 10, 0.88);
+  color: #f1e8d4;
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  pointer-events: none;
+  text-shadow: 0 2px 6px #000;
+}
+
+.escape-hud h2,
+.escape-hud p {
+  margin: 0;
+}
+
+.escape-hud h2 {
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(201, 164, 92, 0.45);
+  color: #e6ca8b;
+  font-size: 15px;
+  letter-spacing: 0.15em;
+}
+
+.escape-hud p {
+  margin-top: 7px;
+  font-size: 14px;
+}
+
+.escape-mistakes {
+  color: #ff9a79;
+}
+
+.escape-notice {
+  color: #ffd970;
+  font-weight: 700;
+}
+
+.return-to-title {
+  position: absolute;
+  z-index: 30;
+  bottom: 16px;
+  left: 16px;
+  padding: 10px 16px;
+  border: 1px solid rgba(201, 164, 92, 0.8);
+  background: rgba(18, 14, 10, 0.9);
+  color: #f1e8d4;
+  cursor: pointer;
+  font: 600 14px/1.4 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  letter-spacing: 0.08em;
+  pointer-events: auto;
+}
+
+.return-to-title:hover {
+  background: #4b3726;
+}
+
+.return-to-title:focus-visible {
+  outline: 2px solid #f1d28d;
+  outline-offset: 4px;
+}
+
+.escape-ending,
+.escape-clues-backdrop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 4, 3, 0.84);
+  color: #f1e8d4;
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  pointer-events: auto;
+  text-align: center;
+}
+
+.escape-ending {
+  align-content: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.escape-ending h2,
+.escape-ending p {
+  margin: 0;
+}
+
+.escape-retry {
+  min-width: 120px;
+  margin-top: 12px;
+  padding: 12px 24px;
+  border: 1px solid #c9a45c;
+  background: #8c2820;
+  color: #fff7e8;
+  cursor: pointer;
+  font: 600 15px/1.4 sans-serif;
+  letter-spacing: 0.1em;
+}
+
+.escape-retry:hover {
+  background: #a33227;
+}
+
+.escape-retry:focus-visible {
+  outline: 2px solid #f1d28d;
+  outline-offset: 4px;
+}
+
+.escape-ending h2 {
+  font-size: clamp(28px, 6vw, 46px);
+  letter-spacing: 0.14em;
+}
+
+.escape-kicker {
+  margin: 0;
+  color: #c9a45c;
+  font: 600 11px/1.5 sans-serif;
+  letter-spacing: 0.3em;
+}
+
+.escape-success {
+  background: radial-gradient(ellipse at center, rgba(28, 57, 39, 0.87), rgba(5, 4, 3, 0.94));
+}
+
+.escape-bad-end {
+  background: radial-gradient(ellipse at center, rgba(82, 12, 12, 0.9), rgba(5, 4, 3, 0.96));
+}
+
+.escape-specimen-name {
+  padding: 12px 24px;
+  border: 1px solid rgba(201, 164, 92, 0.7);
+  color: #e6ca8b;
+  font-size: clamp(20px, 4vw, 30px);
+}
+
+.escape-clues-backdrop {
+  z-index: 20;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.escape-clues {
+  box-sizing: border-box;
+  width: min(100%, 980px);
+  max-height: min(90vh, 900px);
+  overflow: auto;
+  padding: clamp(18px, 4vw, 36px);
+  border: 1px solid rgba(201, 164, 92, 0.8);
+  background: linear-gradient(160deg, #211912, #100e0b);
+  box-shadow: 0 18px 70px rgba(0, 0, 0, 0.75);
+  text-align: left;
+}
+
+.escape-clues-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.escape-clues-header h2 {
+  margin: 8px 0 0;
+  font-size: clamp(20px, 4vw, 30px);
+  letter-spacing: 0.08em;
+}
+
+.escape-clues-header button {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  border: 1px solid #c9a45c;
+  background: #4b3726;
+  color: #f1e8d4;
+  cursor: pointer;
+  font: inherit;
+}
+
+.escape-rule {
+  margin: 20px 0;
+  padding: 12px 16px;
+  border-left: 3px solid #c9a45c;
+  background: rgba(201, 164, 92, 0.1);
+  color: #e6ca8b;
+  line-height: 1.8;
+}
+
+.escape-clue-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.escape-clue {
+  padding: 16px;
+  border: 1px solid rgba(201, 164, 92, 0.35);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.escape-clue h3 {
+  margin: 0;
+  color: #f1e8d4;
+  font-size: 18px;
+}
+
+.escape-scientific-name {
+  margin: 4px 0 12px;
+  color: rgba(241, 232, 212, 0.55);
+  font: italic 12px/1.5 Georgia, serif;
+}
+
+.escape-clue dl {
+  display: grid;
+  grid-template-columns: 3em 1fr;
+  gap: 6px 8px;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.escape-clue dt {
+  color: #c9a45c;
+}
+
+.escape-clue dd {
+  margin: 0;
+}
+
+.escape-keys {
+  padding-top: 10px;
+  margin: 12px 0 0;
+  border-top: 1px solid rgba(201, 164, 92, 0.25);
+  color: #e6ca8b;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .escape-ending {
+    scroll-behavior: auto;
+  }
+}

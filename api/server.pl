@@ -30,7 +30,8 @@ sub is_json_string {
 sub is_json_integer {
     return 0 unless defined $_[0] && !ref($_[0]);
     return 0 unless B::svref_2object(\$_[0])->FLAGS & B::SVp_IOK();
-    return $_[0] =~ /\A\d+\z/;
+    my $copy = $_[0]; # 元の値に正規表現をかけると文字列の印が付き、JSON で "0" と出ることがある
+    return $copy =~ /\A\d+\z/;
 }
 
 sub read_json_file {

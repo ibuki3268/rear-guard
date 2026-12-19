@@ -1,0 +1,54 @@
+.welcome-transition {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  background: #080706;
+  color: #f1e8d4;
+  pointer-events: auto;
+  animation: welcome-curtain 4.8s ease-in-out forwards;
+}
+
+.welcome-transition p {
+  margin: 0;
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  font-size: clamp(20px, 3.5vw, 30px);
+  letter-spacing: 0.12em;
+  opacity: 0;
+  text-align: center;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+  animation: welcome-message 4.8s ease-in-out forwards;
+}
+
+@keyframes welcome-curtain {
+  0% { opacity: 0; }
+  25%, 72% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes welcome-message {
+  0%, 28% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  38%, 68% {
+    opacity: 1;
+    transform: none;
+  }
+  82%, 100% {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-transition,
+  .welcome-transition p {
+    animation: none;
+  }
+
+  .welcome-transition p {
+    opacity: 1;
+  }
+}

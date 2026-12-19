@@ -3,14 +3,16 @@
 //
 // main.tsx からの使い方:
 //   <Ui bus={events} clock={clock} debug={config.debug} game={game} />
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Clock, GameEventBus } from '../contracts'
 import type { GameFlow } from '../game'
 import { Broadcast } from './Broadcast'
 import { DevPanel } from './DevPanel'
+import { GuideScreen } from './GuideScreen'
 import { LensSplash } from './LensSplash'
 import { Progress } from './Progress'
 import { TitleScreen } from './TitleScreen'
+import { WelcomeTransition } from './WelcomeTransition'
 
 export function Ui({ bus, clock, debug, game, onStartAttract }: {
   bus: GameEventBus
@@ -19,11 +21,23 @@ export function Ui({ bus, clock, debug, game, onStartAttract }: {
   game: GameFlow
   onStartAttract(): void
 }) {
-  const [showTitle, setShowTitle] = useState(true)
+  const [screen, setScreen] = useState<'title' | 'guide' | 'transition' | 'exhibition'>('title')
+  const [keepGuideDuringTransition, setKeepGuideDuringTransition] = useState(false)
+
+  useEffect(() => {
+    if (screen !== 'transition') return
+    const guideTimeoutId = window.setTimeout(() => setKeepGuideDuringTransition(false), 1400)
+    const exhibitionTimeoutId = window.setTimeout(() => setScreen('exhibition'), 4800)
+    return () => {
+      window.clearTimeout(guideTimeoutId)
+      window.clearTimeout(exhibitionTimeoutId)
+    }
+  }, [screen])
 
   const startAttract = () => {
     onStartAttract()
-    setShowTitle(false)
+    setKeepGuideDuringTransition(true)
+    setScreen('transition')
   }
 
   return (
@@ -32,8 +46,12 @@ export function Ui({ bus, clock, debug, game, onStartAttract }: {
       <LensSplash bus={bus} />
       <Broadcast bus={bus} />
       <Progress bus={bus} />
-      {debug && !showTitle && <DevPanel bus={bus} clock={clock} game={game} />}
-      {showTitle && <TitleScreen onStart={startAttract} />}
+      {debug && screen === 'exhibition' && <DevPanel bus={bus} clock={clock} game={game} />}
+      {screen === 'title' && <TitleScreen onStart={() => setScreen('guide')} />}
+      {(screen === 'guide' || (screen === 'transition' && keepGuideDuringTransition)) && (
+        <GuideScreen onAccept={startAttract} />
+      )}
+      {screen === 'transition' && <WelcomeTransition />}
     </>
   )
 }

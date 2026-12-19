@@ -24,7 +24,9 @@ import { Ui } from './ui'
 
 const config = loadConfig(window.location.search)
 const clock: Clock = { now: () => performance.now() }
-const rng = createRng(config.seed ?? Date.now())
+const seed = config.seed ?? Date.now()
+const rng = createRng(seed)
+const shakeRng = createRng(seed ^ 0x9e3779b9)
 const events: GameEventBus = createEventBus<GameEvents>()
 const ctx: ExhibitContext = { config, rng, clock, events }
 
@@ -73,9 +75,7 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100)
 const room = createRoom()
 scene.add(room.object)
 
-// 揺れは毎フレーム乱数を使うので、共有の rng から種を1つだけもらった専用の乱数を渡す。
-// 共有の rng を直接使うと、揺れたフレーム数でゲーム側（放送・プレート）の並びがずれる
-const rig = createCameraRig(camera, config, createRng(Math.floor(rng.next() * 0x100000000)))
+const rig = createCameraRig(camera, config, shakeRng)
 // カメラはゲームの状態遷移（mode:changed）に追従する。
 // createGameFlow は作った時点で最初の mode:changed（attract）を出すので、購読はその前に置く
 events.on('mode:changed', ({ to }) => rig.setMode(to))
@@ -205,6 +205,6 @@ renderer.setAnimationLoop(() => {
 
 createRoot(uiRoot).render(
   <StrictMode>
-    <Ui bus={events} clock={clock} debug={config.debug} touch={(id) => game.touch(id)} reset={() => game.reset()} />
+    <Ui bus={events} clock={clock} debug={config.debug} game={game} />
   </StrictMode>,
 )

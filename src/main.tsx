@@ -12,11 +12,12 @@ import type {
   GameEvents,
   Rng,
 } from './contracts'
+import { createEffects } from './effects'
 import { createEventBus } from './events'
-import { Overlay } from './Overlay'
 import { createCameraRig } from './three/cameraRig'
 import { createPointerInput } from './three/input'
 import { createRoom } from './three/room'
+import { Ui } from './ui'
 
 // ---- 注入するもの ----------------------------------------------------------
 
@@ -120,6 +121,17 @@ const exhibits: Exhibit[] = [
 ]
 for (const exhibit of exhibits) scene.add(exhibit.object)
 
+// 触った音・埃・粉。exhibit:touched を聞いて動く
+const effects = createEffects({
+  parent: scene,
+  events,
+  rng,
+  locate: (id) => {
+    const e = exhibits.find((x) => x.id === id)
+    return e ? new THREE.Box3().setFromObject(e.object).getCenter(new THREE.Vector3()) : null
+  },
+})
+
 // 触ったとき：回数を数え、カメラが寄って揺れ、展示物が反応し、イベントを流す
 const touchCounts = new Map<ExhibitId, number>()
 const focusBox = new THREE.Box3()
@@ -174,6 +186,7 @@ renderer.setAnimationLoop(() => {
       }
     }
   }
+  effects.update(dt, elapsed)
   renderer.render(scene, camera)
 })
 
@@ -181,6 +194,6 @@ renderer.setAnimationLoop(() => {
 
 createRoot(uiRoot).render(
   <StrictMode>
-    <Overlay bus={events} />
+    <Ui bus={events} clock={clock} debug={config.debug} />
   </StrictMode>,
 )

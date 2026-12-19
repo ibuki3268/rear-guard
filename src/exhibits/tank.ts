@@ -831,7 +831,7 @@ function createFishGeometries(): {
   const body = new THREE.SphereGeometry(0.064, 18, 12);
   const bPos = body.attributes.position;
   for (let i = 0; i < bPos.count; i++) {
-    let x = bPos.getX(i) * 1.62;
+    const x = bPos.getX(i) * 1.62;
     let y = bPos.getY(i) * 0.92;
     let z = bPos.getZ(i) * 0.5;
     const nx = x / (0.064 * 1.62);

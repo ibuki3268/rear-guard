@@ -1,6 +1,7 @@
 import './title-screen.css'
+import type { SessionType } from '../contracts'
 
-export function TitleScreen({ onStart }: { onStart(): void }) {
+export function TitleScreen({ onStart }: { onStart(type: SessionType): void }) {
   return (
     <main className="title-screen">
       <section className="title-card" aria-labelledby="title-heading">
@@ -22,10 +23,20 @@ export function TitleScreen({ onStart }: { onStart(): void }) {
         </h1>
         <div className="title-rule" aria-hidden="true" />
         <p className="title-caption">触れてはいけない展示室へ。</p>
-        <button className="title-start" type="button" onClick={onStart}>
-          入館する
-          <span aria-hidden="true">→</span>
-        </button>
+        <div className="title-actions">
+          <button className="title-start" type="button" onClick={() => onStart('gallery')}>
+            鑑賞する
+            <span aria-hidden="true">→</span>
+          </button>
+          <button
+            className="title-start title-start-secondary"
+            type="button"
+            onClick={() => onStart('escape')}
+          >
+            脱出に挑む
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
       </section>
     </main>
   )

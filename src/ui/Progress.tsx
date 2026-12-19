@@ -5,7 +5,7 @@
 // 呼び込みに戻っても減らないため、1プレイ分の回数には使えない。
 // 前提：ATTRACT 中の自動反応では exhibit:touched を出さない（出すと記録に数えてしまう）。
 import { useEffect, useState } from 'react'
-import type { ExhibitId, GameEventBus } from '../contracts'
+import type { ExhibitId, GameEventBus, SessionType } from '../contracts'
 import './progress.css'
 
 /** 並び順（部屋の配置とは関係なく、見やすい順） */
@@ -25,7 +25,7 @@ const MAX_COUNT_SHOWN = 99
 
 type Counts = Partial<Record<ExhibitId, number>>
 
-export function Progress({ bus }: { bus: GameEventBus }) {
+export function Progress({ bus, sessionType }: { bus: GameEventBus; sessionType: SessionType }) {
   const [counts, setCounts] = useState<Counts>({})
   const [hidden, setHidden] = useState(true)
 
@@ -52,7 +52,7 @@ export function Progress({ bus }: { bus: GameEventBus }) {
     }
   }, [bus])
 
-  if (hidden) return null
+  if (hidden || sessionType === 'escape') return null
 
   const done = ORDER.filter((id) => (counts[id] ?? 0) > 0).length
   const complete = done === ORDER.length

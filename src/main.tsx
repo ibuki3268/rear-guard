@@ -25,6 +25,7 @@ import { createPointerInput } from './three/input'
 import { createQualityGovernor } from './three/quality'
 import { createRoom } from './three/room'
 import { createGameFlow } from './game'
+import { createEscapeRun } from './game/escapeRun'
 import { Ui } from './ui'
 
 // ---- 注入するもの ----------------------------------------------------------
@@ -89,6 +90,30 @@ const rig = createCameraRig(camera, config, shakeRng)
 // createGameFlow は作った時点で最初の mode:changed（attract）を出すので、購読はその前に置く
 events.on('mode:changed', ({ to }) => rig.setMode(to))
 const game = createGameFlow({ config, clock, rng, bus: events })
+const ESCAPE_DOOR_PAUSE_MS = 2_000
+let escapeDoorTimer: number | undefined
+
+function cancelEscapeDoorTimer(): void {
+  if (escapeDoorTimer === undefined) return
+  window.clearTimeout(escapeDoorTimer)
+  escapeDoorTimer = undefined
+}
+
+function scheduleEscapeDoor(): void {
+  cancelEscapeDoorTimer()
+  escapeDoorTimer = window.setTimeout(() => {
+    escapeDoorTimer = undefined
+    if (game.sessionType !== 'escape' || !escapeRun.finished) return
+    room.openDoor()
+    rig.leaveRoom(() => escapeRun.complete())
+  }, ESCAPE_DOOR_PAUSE_MS)
+}
+
+const escapeRun = createEscapeRun({ rng, bus: events, clock, onEscaped: scheduleEscapeDoor })
+
+function finishEscapeAttempt(): void {
+  escapeRun.finishAttempt()
+}
 
 /** 展示物を床の (x, z) に置き、rotY だけ回す（正面は +Z） */
 function place<T extends Exhibit>(exhibit: T, x: number, z: number, rotY = 0): T {
@@ -128,6 +153,7 @@ const touchedThisPlay = new Set<ExhibitId>()
 events.on('mode:changed', ({ to }) => {
   if (to === 'attract') {
     touchedThisPlay.clear()
+    escapeRun.reset()
     for (const e of legacyExhibits) e.reset()
   } else if (to === 'play') {
     for (const e of legacyExhibits) if (!touchedThisPlay.has(e.id)) e.reset()
@@ -174,16 +200,29 @@ const input = createPointerInput({
   occluders: room.occluders,
   onPick(exhibit) {
     if (!attractStarted) return
+    if (game.sessionType === 'escape') {
+      if (!escapeRun.selectExhibit(exhibit.id)) return
+    }
     const count = game.touch(exhibit.id)
     if (count <= 0) return
+    if (game.sessionType === 'escape') {
+      escapeRun.registerClick()
+    }
     touchedThisPlay.add(exhibit.id)
-    rig.focus(focusPoint(exhibit))
+    rig.focus(
+      focusPoint(exhibit),
+      1.2,
+      game.sessionType === 'escape' ? finishEscapeAttempt : undefined,
+    )
     rig.shake(0.6)
     try {
       exhibit.touch(count)
     } catch (error) {
       console.error(`[touch] ${exhibit.id} touch failed`, error)
     }
+  },
+  onInfo() {
+    if (game.sessionType === 'escape') events.emit('clues:open', { open: true })
   },
 })
 
@@ -198,7 +237,7 @@ window.addEventListener('resize', resize)
 resize()
 
 window.addEventListener('keydown', (event) => {
-  if (event.key.toLowerCase() === 'r') game.reset()
+  if (event.key.toLowerCase() === 'r' && game.sessionType === 'gallery') game.reset()
 })
 
 // 描画ループ。展示物1点のエラーでループを止めない（同じ展示物のエラーは1回だけ出す）
@@ -262,6 +301,7 @@ renderer.setAnimationLoop(() => {
     }
   }
   effects.update(dt, elapsed)
+  room.update(dt)
   quality.update(dt)
   renderer.render(scene, camera)
 })
@@ -275,8 +315,35 @@ createRoot(uiRoot).render(
       clock={clock}
       debug={config.debug}
       game={game}
-      onStartAttract={() => {
+      getEscapePuzzle={() => escapeRun.puzzle}
+      onRetry={() => {
+        const playerName = escapeRun.playerName
+        rig.releaseFocus()
+        cancelEscapeDoorTimer()
+        game.reset()
+        room.closeDoor()
+        rig.reset()
+        escapeRun.start(playerName)
         attractStarted = true
+        nextDemoAt = clock.now() + demoIntervalMs
+      }}
+      onReturnTitle={() => {
+        rig.releaseFocus()
+        cancelEscapeDoorTimer()
+        game.reset()
+        game.setSessionType('gallery')
+        room.closeDoor()
+        rig.reset()
+        attractStarted = false
+        lastDemo?.reset()
+        lastDemo = undefined
+        demoResetAt = Infinity
+        nextDemoAt = clock.now() + demoIntervalMs
+      }}
+      onStartAttract={(playerName) => {
+        attractStarted = true
+        if (game.sessionType === 'escape') escapeRun.start(playerName)
+        else escapeRun.reset()
         nextDemoAt = clock.now() + demoIntervalMs
       }}
     />

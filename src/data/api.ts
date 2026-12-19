@@ -17,6 +17,8 @@ export interface Specimen {
   danger: number
 }
 
+export const bundledSpecimens: Specimen[] = fallbackSpecimens as Specimen[]
+
 export interface PlayLog {
   event: string
   exhibit?: string

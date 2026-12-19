@@ -118,6 +118,9 @@ export interface Room {
   readonly object: THREE.Group
   /** クリックを遮る物（柱など）。この向こうの展示物は触れない */
   readonly occluders: readonly THREE.Object3D[]
+  openDoor(): void
+  closeDoor(): void
+  update(dt: number): void
   dispose(): void
 }
 
@@ -125,6 +128,9 @@ export function createRoom(): Room {
   const group = new THREE.Group()
   group.name = 'room'
   const occluders: THREE.Object3D[] = []
+  const doorPivots: THREE.Group[] = []
+  let doorOpen = false
+  let doorProgress = 0
 
   const std = (color: number, roughness: number, metalness = 0) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness })
@@ -147,6 +153,7 @@ export function createRoom(): Room {
     skylightGlass: glow(0xeef4ff, 1.6),
     transom: glow(0xffe2b0, 0.8),
     transomBar: std(0xe8dfca, 0.55),
+    exit: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
   }
 
   // 木目（Poly Haven の素材、woodTextures.ts）
@@ -302,21 +309,28 @@ export function createRoom(): Room {
     const g = walls.back
     mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), wood.doorFrame, 0, 0, 0)
     for (const side of [-1, 1]) {
-      const lx = side * (w / 4)
+      const pivot = new THREE.Group()
+      pivot.position.x = side * (w / 2)
+      g.add(pivot)
+      doorPivots.push(pivot)
+      const lx = -side * (w / 4)
       const leaf = rbox(w / 2 - 0.02, rectH - 0.02, 0.07)
       applyWoodUV(leaf, 'y', WOOD_TILE.dark)
-      mesh(g, leaf, wood.doorLeaf, lx, rectH / 2, 0.05)
+      mesh(pivot, leaf, wood.doorLeaf, lx, rectH / 2, 0.05)
       for (const py of [0.7, 1.7]) {
         const panel = rbox(w / 2 - 0.34, 0.8, 0.03, 0.01)
         applyWoodUV(panel, 'x', WOOD_TILE.dark)
-        mesh(g, panel, wood.doorPanel, lx, py, 0.095)
+        mesh(pivot, panel, wood.doorPanel, lx, py, 0.095)
       }
-      mesh(g, new THREE.SphereGeometry(0.035, 16, 12), mat.brass, side * 0.09, 1.1, 0.12)
+      mesh(pivot, new THREE.SphereGeometry(0.035, 16, 12), mat.brass, -side * (w / 2 - 0.09), 1.1, 0.12)
     }
     const transom = mesh(g, new THREE.CircleGeometry(w / 2, 32, 0, Math.PI), mat.transom, 0, rectH, 0.02)
     transom.name = 'transom'
     addTransomDecoration(g, w / 2, rectH)
   }
+
+  const exitLight = mesh(group, new THREE.PlaneGeometry(8, 8), mat.exit, 0, 2.5, -8)
+  exitLight.name = 'exit-white'
 
   /**
    * 明かり取りの飾り（参考写真：レンガのアーチの扇窓）。
@@ -507,6 +521,19 @@ export function createRoom(): Room {
   return {
     object: group,
     occluders,
+    openDoor() {
+      doorOpen = true
+    },
+    closeDoor() {
+      doorOpen = false
+    },
+    update(dt) {
+      const target = doorOpen ? 1 : 0
+      doorProgress += (target - doorProgress) * Math.min(1, dt * 2.8)
+      for (let i = 0; i < doorPivots.length; i++) {
+        doorPivots[i].rotation.y = (i === 0 ? -1 : 1) * 1.15 * doorProgress
+      }
+    },
     dispose() {
       lighting.dispose()
       interior.dispose()

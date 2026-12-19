@@ -1,11 +1,11 @@
-// 木目・布・石の材質（Poly Haven の CC0 素材。src/three/assets/README.md）。
+// 木目・布の材質（Poly Haven の CC0 素材。src/three/assets/README.md）。
 // - table：基本の木目（Wood Table 001、1.5m 四方、縦にまっすぐな木目）
 // - panel：壁の板張り（Dark Paneled Wood、1.4m 四方、四角い鏡板が 7 列 × 6 段）
 // - cherry：漆塗りの桜材（Lacquered Cherry Wood、1m 四方、横の木目）。シャンデリアの付け根
 // - teddy：起毛のボア生地（Curly Teddy Checkered、0.56m × 0.47m）。床のカーペット。
 //   元の色はチェック柄なので使わず、起毛の陰影（AO）の画像を色に使って、tint で赤く染める
 // - teddyNatural：ベージュの起毛のボア生地（Curly Teddy Natural、0.34m 四方）。中央の通路の絨毯。素材の色のまま
-// - rock：茶灰色の岩肌（Seaside Rock、2m 四方）。扉の上の扇窓の石のアーチ
+// - dark：つやのあるマホガニー（Dark Wood、2m 四方、横の木目）。扉の枠と扇窓のアーチ
 // 画像は種類ごとに1回だけ読み込み、使う場所ごとに貼る大きさや向きを変えたテクスチャを作る。
 // 読み込みは非同期。届くまでは材質の地の色で描かれ、届いた時点で木目が付く。
 // 細長い部品（梁・手すりなど）は applyWoodUV で、木目が部品の長さの向きに走るよう UV を付け直してから使う。
@@ -25,11 +25,11 @@ import teddyRough from './assets/fabric/curly_teddy_checkered_rough_1k.jpg?url'
 import naturalDiff from './assets/fabric/curly_teddy_natural_diff_1k.jpg?url'
 import naturalNormal from './assets/fabric/curly_teddy_natural_nor_gl_1k.jpg?url'
 import naturalRough from './assets/fabric/curly_teddy_natural_rough_1k.jpg?url'
-import rockDiff from './assets/stone/seaside_rock_diff_1k.jpg?url'
-import rockNormal from './assets/stone/seaside_rock_nor_gl_1k.jpg?url'
-import rockRough from './assets/stone/seaside_rock_rough_1k.jpg?url'
+import darkDiff from './assets/wood/dark_wood_diff_1k.jpg?url'
+import darkNormal from './assets/wood/dark_wood_nor_gl_1k.jpg?url'
+import darkRough from './assets/wood/dark_wood_rough_1k.jpg?url'
 
-export type WoodKind = 'table' | 'panel' | 'cherry' | 'teddy' | 'teddyNatural' | 'rock'
+export type WoodKind = 'table' | 'panel' | 'cherry' | 'teddy' | 'teddyNatural' | 'dark'
 
 /** テクスチャ1枚が表す実寸 m（横。teddy だけ縦横が違い、縦は TEDDY_TILE_HEIGHT） */
 export const WOOD_TILE: Readonly<Record<WoodKind, number>> = {
@@ -38,7 +38,7 @@ export const WOOD_TILE: Readonly<Record<WoodKind, number>> = {
   cherry: 1.0,
   teddy: 0.56,
   teddyNatural: 0.34,
-  rock: 2.0,
+  dark: 2.0,
 }
 export const TEDDY_TILE_HEIGHT = 0.47
 
@@ -48,7 +48,7 @@ const URLS: Readonly<Record<WoodKind, { map: string; normal: string; rough: stri
   cherry: { map: cherryDiff, normal: cherryNormal, rough: cherryRough },
   teddy: { map: teddyAo, normal: teddyNormal, rough: teddyRough },
   teddyNatural: { map: naturalDiff, normal: naturalNormal, rough: naturalRough },
-  rock: { map: rockDiff, normal: rockNormal, rough: rockRough },
+  dark: { map: darkDiff, normal: darkNormal, rough: darkRough },
 }
 
 export interface WoodOptions {

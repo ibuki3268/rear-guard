@@ -150,8 +150,10 @@ export function createRoom(): Room {
   const wood = {
     // 柱の胴（円柱。UV は横が一周 ≒ 1.8m、縦が高さ ≒ 3.9m）：縦の木目
     pillar: createWoodMaterial({ kind: 'table', repeat: [1.2, 2.6], tint: new THREE.Color(1.3, 1.1, 1.0) }),
-    // 窓と扉のアーチ枠（押し出し形。UV が実寸 m）
+    // 窓のアーチ枠（押し出し形。UV が実寸 m）
     frame: createWoodMaterial({ kind: 'table', repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table], tint: 0xd8a890 }),
+    // 扉の枠：つやのあるマホガニー（Dark Wood）。細い部品なので木目を素材の半分（1m）の大きさに
+    doorFrame: createWoodMaterial({ kind: 'dark', repeat: [1, 1] }),
     // 梁・巾木・廻り縁・窓の桟・扉の鏡板・天窓の桟など、箱の部品（applyWoodUV で木目の向きを付ける）
     part: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc89078 }),
     // 部屋いっぱいのカーペット：起毛のボア生地（Poly Haven の素材）を深い赤に染める。
@@ -179,16 +181,11 @@ export function createRoom(): Room {
       sheen: 0xa02838,
       sheenRoughness: 0.9,
     }),
-    // 扉の上の扇窓の石のアーチ：岩肌（Poly Haven の素材）。押し出し形の UV は実寸 m なので、1 ÷ 2m で繰り返す。
-    // 石ごとの濃淡は setColorAt で掛け合わせる（素材が暗いので、そちらで明るめに補正する）
-    archStone: createWoodMaterial({ kind: 'rock', repeat: [1 / WOOD_TILE.rock, 1 / WOOD_TILE.rock], normalScale: 1.5 }),
-    // 要石は一段明るく
-    keystone: createWoodMaterial({
-      kind: 'rock',
-      repeat: [1 / WOOD_TILE.rock, 1 / WOOD_TILE.rock],
-      normalScale: 1.5,
-      tint: new THREE.Color(1.9, 1.8, 1.7),
-    }),
+    // 扉の上の扇窓のアーチ：扉の枠と同じマホガニー（Dark Wood）。押し出し形の UV は実寸 m、木目は 1m の大きさに。
+    // くさびごとに回して並べるので、木目が放射状に流れる。くさびごとの濃淡は setColorAt で掛け合わせる
+    archWood: createWoodMaterial({ kind: 'dark', repeat: [1, 1] }),
+    // 要石は少し明るく、アクセントに
+    keystone: createWoodMaterial({ kind: 'dark', repeat: [1, 1], tint: new THREE.Color(1.3, 1.2, 1.1) }),
     // 天井の梁はやや暗く
     beam: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc08870 }),
   }
@@ -284,7 +281,7 @@ export function createRoom(): Room {
     const w = DOOR.width
     const rectH = DOOR.rectH
     const g = walls.back
-    mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), wood.frame, 0, 0, 0)
+    mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), wood.doorFrame, 0, 0, 0)
     for (const side of [-1, 1]) {
       const lx = side * (w / 4)
       mesh(g, grained(rbox(w / 2 - 0.02, rectH - 0.02, 0.07), 'y'), wood.part, lx, rectH / 2, 0.05)
@@ -301,7 +298,7 @@ export function createRoom(): Room {
   /**
    * 明かり取りの飾り（参考写真：レンガのアーチの扇窓）。
    * - 桟：中心の小さな半円・同心円の弧・放射状の桟・下の横桟（クリーム色。まとめて1つの形）
-   * - 外：くさび形の石（岩肌）を半円に並べ、てっぺんに要石。石は濃淡を控えめに交互に（まとめて1回で描く）
+   * - 外：くさび形の木を半円に並べ、てっぺんに要石。くさびは濃淡を控えめに交互に（まとめて1回で描く）
    */
   function addTransomDecoration(parent: THREE.Object3D, radius: number, springY: number): void {
     const bw = TRANSOM_BARS.width
@@ -333,7 +330,7 @@ export function createRoom(): Room {
       m.name = 'transom-bars'
     }
 
-    // くさび形の石（角度 0 を中心にした1個の形を、回して並べる）
+    // くさび形の木（角度 0 を中心にした1個の形を、回して並べる）
     const n = DOOR_ARCH.bricks
     const step = Math.PI / n
     const half = (step / 2) * (1 - DOOR_ARCH.joint)
@@ -356,11 +353,11 @@ export function createRoom(): Room {
       })
     }
     const keyIndex = (n - 1) / 2
-    const bricks = new THREE.InstancedMesh(wedge(r1), wood.archStone, n - 1)
+    const bricks = new THREE.InstancedMesh(wedge(r1), wood.archWood, n - 1)
     const m4 = new THREE.Matrix4()
-    // 素材が暗いので 1 より大きい値で明るめに。石の区切りが分かる程度の濃淡
-    const light = new THREE.Color(1.6, 1.52, 1.44)
-    const dark = new THREE.Color(1.3, 1.24, 1.18)
+    // くさびの区切りが分かる程度の濃淡
+    const light = new THREE.Color(1.15, 1.12, 1.1)
+    const dark = new THREE.Color(0.85, 0.83, 0.82)
     let index = 0
     for (let i = 0; i < n; i++) {
       if (i === keyIndex) continue

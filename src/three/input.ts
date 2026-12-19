@@ -36,12 +36,16 @@ export function createPointerInput(options: PointerInputOptions): PointerInput {
 
   const raycaster = new THREE.Raycaster()
   const ndc = new THREE.Vector2()
+  const occluderSet = new Set(occluders)
 
-  /** ポインタの下で最初に当たった物。展示物なら返し、遮蔽物や何もなければ null */
+  /** 最初に当たった物を識別し、遮蔽物と何もない場所を分ける */
   function hitTest(
     x: number,
     y: number,
-  ): { exhibit: Exhibit; point: THREE.Vector3; kind: 'exhibit' | 'info' } | null {
+  ):
+    | { exhibit: Exhibit; point: THREE.Vector3; kind: 'exhibit' | 'info' }
+    | { kind: 'occluder' }
+    | null {
     const owner = new Map<THREE.Object3D, Exhibit>()
     const infoOwner = new Map<THREE.Object3D, Exhibit>()
     const targets: THREE.Object3D[] = [...occluders]
@@ -65,6 +69,7 @@ export function createPointerInput(options: PointerInputOptions): PointerInput {
       if (infoExhibit) return { exhibit: infoExhibit, point: first.point, kind: 'info' }
       const exhibit = owner.get(o)
       if (exhibit) return { exhibit, point: first.point, kind: 'exhibit' }
+      if (occluderSet.has(o)) return { kind: 'occluder' }
     }
     return null
   }
@@ -89,6 +94,7 @@ export function createPointerInput(options: PointerInputOptions): PointerInput {
       onMiss?.()
       return
     }
+    if (hit.kind === 'occluder') return
     try {
       if (hit.kind === 'info') onInfo?.(hit.exhibit)
       else onPick(hit.exhibit, hit.point)

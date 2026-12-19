@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createGlowTexture, createUpperPanelTexture, UPPER_PANEL_TILE } from './textures'
-import { createWoodMaterial, disposeWoodMaterial, WOOD_TILE } from './woodTextures'
+import { applyWoodUV, createWoodMaterial, disposeWoodMaterial, WOOD_TILE } from './woodTextures'
 
 /** 壁の開口（窓・扉）。壁のローカル座標（原点は壁の中央下端、+x が壁に沿う向き） */
 export interface WallOpening {
@@ -33,15 +33,14 @@ export interface WallSpec {
 
 // ---- 寸法（m） -----------------------------------------------------------------
 
-/** 木の腰壁の上端（格子パネル2段分） */
 /**
- * 腰壁の板張りの木目1枚を貼る大きさ。素材の実寸（1.4m）のままだと鏡板が細かすぎるので 1.5 倍に。
- * 鏡板は1枚に 6 段あるので、1段 0.35m
+ * 腰壁の板張りの木目1枚を貼る大きさ。素材の実寸（1.4m）の 2 倍。
+ * 鏡板は1枚に 6 段あるので、1段 約0.47m
  */
-const PANEL_SIZE = WOOD_TILE.panel * 1.5
+const PANEL_SIZE = WOOD_TILE.panel * 2
 const PANEL_TILE = { width: PANEL_SIZE, height: PANEL_SIZE } as const
-/** 腰壁の上端。鏡板 8 段分で、段の切れ目にそろえる */
-const WAINSCOT_TOP = (PANEL_SIZE / 6) * 8
+/** 腰壁の上端。鏡板 6 段分（2.8m）で、段の切れ目にそろえる */
+const WAINSCOT_TOP = (PANEL_SIZE / 6) * 6
 /** 腰壁の上の手すりの高さ */
 const RAIL_H = 0.08
 /** 飾りパネルの帯の下端と上端 */
@@ -61,7 +60,7 @@ const COVE_COLOR = new THREE.Color(0xffc27a).multiplyScalar(0.16)
 /** 壁の燭台：付け柱のこの高さに付ける。光のにじみの大きさと明るさ */
 const SCONCE_Y = 2.35
 const SCONCE_GLOW_SIZE = 1.5
-const SCONCE_GLOW_COLOR = new THREE.Color(0xffb866).multiplyScalar(0.55)
+const SCONCE_GLOW_COLOR = new THREE.Color(0xffb866).multiplyScalar(0.75)
 
 export interface Interior {
   dispose(): void
@@ -75,14 +74,14 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
   const glowTexture = createGlowTexture()
   textures.push(upperTexture, glowTexture)
 
-  // 木目（Poly Haven の素材）。UV は、腰壁は実寸÷1.4m、箱は面ごとに 0〜1
+  // 木目（Poly Haven の素材）。UV は実寸から（腰壁は tiledPlane、箱は applyWoodUV）
   const wood = {
     // 腰壁の板張り
     panel: createWoodMaterial({ kind: 'panel', repeat: [1, 1], tint: new THREE.Color(1.5, 1.35, 1.25) }),
-    // 付け柱（幅 0.3m × 高さ 4.3m の箱）：縦の木目
-    pilaster: createWoodMaterial({ kind: 'table', repeat: [0.2, 2.8], tint: 0xd8a890 }),
-    // 手すり・蛇腹（横に長い箱）：木目を横向きに
-    trim: createWoodMaterial({ kind: 'table', repeat: [0.12, 6], sideways: true, tint: 0xc89078, normalScale: 0.5 }),
+    // 付け柱：縦の木目
+    pilaster: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xd8a890 }),
+    // 手すり・蛇腹：横の木目
+    trim: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc89078 }),
   }
 
   const mat = {
@@ -134,7 +133,7 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
     }),
   }
 
-  const pilasterGeometry = new RoundedBoxGeometry(PILASTER_W, RELIEF_TOP, PILASTER_D, 2, 0.015)
+  const pilasterGeometry = applyWoodUV(new RoundedBoxGeometry(PILASTER_W, RELIEF_TOP, PILASTER_D, 2, 0.015), 'y')
   const dentilGeometry = new THREE.BoxGeometry(0.05, 0.06, 0.05)
   // 燭台：壁の板・腕・傘（下すぼまりの円すい台）・光のにじみ
   const sconcePlateGeometry = new THREE.CylinderGeometry(0.06, 0.06, 0.02, 20).rotateX(Math.PI / 2)
@@ -346,7 +345,8 @@ function tiledPlane(
 function box(x0: number, x1: number, y0: number, y1: number, depth: number): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, depth)
   g.translate((x0 + x1) / 2, (y0 + y1) / 2, depth / 2)
-  return g
+  // 横の木目。動かしたあとに付けるので、区間が分かれても木目がつながる
+  return applyWoodUV(g, 'x')
 }
 
 /** 天井の間接照明の板。壁際（z=0.15）が明るく、COVE_DEPTH 先で消える。下向き */

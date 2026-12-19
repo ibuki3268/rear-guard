@@ -3,6 +3,7 @@
 // - panel：壁の板張り（Dark Paneled Wood、1.4m 四方、四角い鏡板が 7 列 × 6 段）
 // 画像は種類ごとに1回だけ読み込み、使う場所ごとに貼る大きさや向きを変えたテクスチャを作る。
 // 読み込みは非同期。届くまでは材質の地の色で描かれ、届いた時点で木目が付く。
+// 細長い部品（梁・手すりなど）は applyWoodUV で、木目が部品の長さの向きに走るよう UV を付け直してから使う。
 import * as THREE from 'three'
 import panelDiff from './assets/wood/dark_paneled_wood_diff_1k.jpg?url'
 import panelNormal from './assets/wood/dark_paneled_wood_nor_gl_1k.jpg?url'
@@ -38,9 +39,40 @@ export interface WoodOptions {
 interface ImageEntry {
   image: HTMLImageElement | null
   waiting: THREE.Texture[]
+  callbacks: ((image: HTMLImageElement) => void)[]
 }
 const images = new Map<string, ImageEntry>()
 const imageLoader = new THREE.ImageLoader()
+
+function entryFor(url: string): ImageEntry {
+  const existing = images.get(url)
+  if (existing) return existing
+  const created: ImageEntry = { image: null, waiting: [], callbacks: [] }
+  images.set(url, created)
+  imageLoader.load(
+    url,
+    (image) => {
+      created.image = image
+      for (const t of created.waiting) {
+        t.image = image
+        t.needsUpdate = true
+      }
+      for (const cb of created.callbacks) cb(image)
+      created.waiting = []
+      created.callbacks = []
+    },
+    undefined,
+    () => console.warn(`[woodTextures] failed to load ${url}`),
+  )
+  return created
+}
+
+/** 木目の色の画像が届いたら呼ぶ（届いていればすぐ呼ぶ）。Canvas に描く模様の木の部分に使う */
+export function whenWoodImage(kind: WoodKind, callback: (image: HTMLImageElement) => void): void {
+  const entry = entryFor(URLS[kind].map)
+  if (entry.image) callback(entry.image)
+  else entry.callbacks.push(callback)
+}
 
 function textureFor(url: string, srgb: boolean): THREE.Texture {
   const texture = new THREE.Texture()
@@ -49,25 +81,7 @@ function textureFor(url: string, srgb: boolean): THREE.Texture {
   texture.anisotropy = 8
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace
 
-  let entry = images.get(url)
-  if (!entry) {
-    const created: ImageEntry = { image: null, waiting: [] }
-    images.set(url, created)
-    entry = created
-    imageLoader.load(
-      url,
-      (image) => {
-        created.image = image
-        for (const t of created.waiting) {
-          t.image = image
-          t.needsUpdate = true
-        }
-        created.waiting = []
-      },
-      undefined,
-      () => console.warn(`[woodTextures] failed to load ${url}`),
-    )
-  }
+  const entry = entryFor(url)
   if (entry.image) {
     texture.image = entry.image
     texture.needsUpdate = true
@@ -106,4 +120,35 @@ export function disposeWoodMaterial(material: THREE.MeshStandardMaterial): void 
   material.normalMap?.dispose()
   material.roughnessMap?.dispose()
   material.dispose()
+}
+
+/**
+ * 木目が grain の向き（形のローカル座標の軸）に走るよう、UV を実寸から付け直す。
+ * 面ごとに、向いている軸を除いた2軸を使い、grain の軸を UV の縦（画像の木目の向き）にする。
+ * UV は実寸 ÷ tile なので、材質は repeat [1, 1] で使う。形を動かしたあと（translate 後）に呼ぶと、部品どうしで木目がつながる
+ */
+export function applyWoodUV(
+  geometry: THREE.BufferGeometry,
+  grain: 'x' | 'y' | 'z',
+  tile: number = WOOD_TILE.table,
+): THREE.BufferGeometry {
+  const pos = geometry.getAttribute('position')
+  const normal = geometry.getAttribute('normal')
+  const uv = new Float32Array(pos.count * 2)
+  const axes = ['x', 'y', 'z'] as const
+  const p = new THREE.Vector3()
+  const n = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i)
+    n.fromBufferAttribute(normal, i)
+    const abs = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)]
+    const facing = axes[abs.indexOf(Math.max(...abs))]
+    // 縦：木目の軸（面が木目の軸を向いている＝木口のときは、残りの軸の片方）
+    const along = facing === grain ? axes.find((a) => a !== facing && a !== 'y') ?? 'x' : grain
+    const across = axes.find((a) => a !== facing && a !== along) ?? 'x'
+    uv[i * 2] = p[across] / tile
+    uv[i * 2 + 1] = p[along] / tile
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  return geometry
 }

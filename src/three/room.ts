@@ -9,7 +9,7 @@ import { createChandelier } from './chandelier'
 import { createInterior, type WallOpening } from './interior'
 import { createLamps } from './lamps'
 import { createLighting, type SpotPlacement, type WindowOpening } from './lighting'
-import { createWoodMaterial, disposeWoodMaterial, WOOD_TILE } from './woodTextures'
+import { applyWoodUV, createWoodMaterial, disposeWoodMaterial, WOOD_TILE } from './woodTextures'
 import {
   COFFER_TILE,
   createCarpetTexture,
@@ -124,9 +124,7 @@ export function createRoom(): Room {
   cofferTexture.repeat.set(ROOM.width / COFFER_TILE, ROOM.depth / COFFER_TILE)
 
   const mat = {
-    plaster: std(0x3e2216, 0.7),
     ceiling: new THREE.MeshStandardMaterial({ map: cofferTexture, bumpMap: cofferTexture, bumpScale: 2, roughness: 0.6 }),
-    ceilingTrim: std(0x3a1d10, 0.5),
     // 部屋いっぱいのカーペット（毛足の光沢つき）
     floor: new THREE.MeshPhysicalMaterial({
       map: floorTexture,
@@ -137,9 +135,6 @@ export function createRoom(): Room {
       sheenRoughness: 0.5,
       sheenColor: new THREE.Color(0x902030),
     }),
-    wainscot: std(0x5a2a16, 0.5),
-    woodDark: std(0x2e160c, 0.5),
-    mahogany: std(0x7a3a20, 0.38),
     gilt: std(0xb08a3e, 0.32, 0.55),
     // ベルベットのような毛足：見る角度で縁が赤く光る（sheen）。模様の明暗を凹凸にも使う
     carpet: new THREE.MeshPhysicalMaterial({
@@ -163,8 +158,15 @@ export function createRoom(): Room {
     pillar: createWoodMaterial({ kind: 'table', repeat: [1.2, 2.6], tint: new THREE.Color(1.3, 1.1, 1.0) }),
     // 窓と扉のアーチ枠（押し出し形。UV が実寸 m）
     frame: createWoodMaterial({ kind: 'table', repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table], tint: 0xd8a890 }),
-    // 扉の板（幅 0.93m × 高さ 2.4m の箱）
-    door: createWoodMaterial({ kind: 'table', repeat: [0.6, 1.6], tint: 0xa87a64 }),
+    // 梁・巾木・廻り縁・窓の桟・扉の鏡板・天窓の桟など、箱の部品（applyWoodUV で木目の向きを付ける）
+    part: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc89078 }),
+    // 天井の梁はやや暗く
+    beam: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc08870 }),
+  }
+  /** 木目の向き grain を付けた形 */
+  const grained = <T extends THREE.BufferGeometry>(g: T, grain: 'x' | 'y' | 'z'): T => {
+    applyWoodUV(g, grain)
+    return g
   }
 
   const mesh = (
@@ -211,10 +213,11 @@ export function createRoom(): Room {
     g.rotation.y = rotY
     group.add(g)
 
-    mesh(g, new THREE.PlaneGeometry(length, H), mat.plaster, 0, H / 2, 0)
+    // 壁の地：腰壁や飾りパネルの無い所（蛇腹の上など）も木目に
+    mesh(g, grained(new THREE.PlaneGeometry(length, H), 'x'), wood.beam, 0, H / 2, 0)
     // 巾木・廻り縁（腰壁・付け柱・浮き彫り・蛇腹は interior.ts）
-    mesh(g, rbox(length, 0.16, 0.06), mat.woodDark, 0, 0.08, 0.05)
-    mesh(g, rbox(length, 0.2, 0.16, 0.03), mat.ceilingTrim, 0, H - 0.1, 0.08)
+    mesh(g, grained(rbox(length, 0.16, 0.06), 'x'), wood.part, 0, 0.08, 0.05)
+    mesh(g, grained(rbox(length, 0.2, 0.16, 0.03), 'x'), wood.beam, 0, H - 0.1, 0.08)
     return g
   }
 
@@ -234,9 +237,10 @@ export function createRoom(): Room {
     mesh(g, archFrame(w, rectH, 0.14, 0.1), wood.frame, 0, 0, 0)
     // 桟（縦1・横2）
     const top = rectH + w / 2
-    mesh(g, new THREE.BoxGeometry(0.045, top, 0.05), mat.woodDark, 0, top / 2, 0.04)
-    mesh(g, new THREE.BoxGeometry(w, 0.045, 0.05), mat.woodDark, 0, rectH * 0.5, 0.04)
-    mesh(g, new THREE.BoxGeometry(w, 0.045, 0.05), mat.woodDark, 0, rectH, 0.04)
+    mesh(g, grained(new THREE.BoxGeometry(0.045, top, 0.05), 'y'), wood.part, 0, top / 2, 0.04)
+    const sash = grained(new THREE.BoxGeometry(w, 0.045, 0.05), 'x')
+    mesh(g, sash, wood.part, 0, rectH * 0.5, 0.04)
+    mesh(g, sash, wood.part, 0, rectH, 0.04)
     // 窓台
     mesh(g, rbox(w + 0.44, 0.08, 0.24), mat.gilt, 0, -0.18, 0.1)
   }
@@ -250,9 +254,9 @@ export function createRoom(): Room {
     mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), wood.frame, 0, 0, 0)
     for (const side of [-1, 1]) {
       const lx = side * (w / 4)
-      mesh(g, rbox(w / 2 - 0.02, rectH - 0.02, 0.07), wood.door, lx, rectH / 2, 0.05)
+      mesh(g, grained(rbox(w / 2 - 0.02, rectH - 0.02, 0.07), 'y'), wood.part, lx, rectH / 2, 0.05)
       for (const py of [0.7, 1.7]) {
-        mesh(g, rbox(w / 2 - 0.34, 0.8, 0.03, 0.01), mat.wainscot, lx, py, 0.095)
+        mesh(g, grained(rbox(w / 2 - 0.34, 0.8, 0.03, 0.01), 'x'), wood.beam, lx, py, 0.095)
       }
       mesh(g, new THREE.SphereGeometry(0.035, 16, 12), mat.brass, side * 0.09, 1.1, 0.12)
     }
@@ -274,10 +278,10 @@ export function createRoom(): Room {
     const shaftH = capitalBottom - shaftBottom
     return [
       [rbox(0.78, plinthH, 0.78), mat.gilt, plinthH / 2],
-      [new THREE.CylinderGeometry(0.34, 0.4, baseH, 48), mat.mahogany, plinthH + baseH / 2],
+      [new THREE.CylinderGeometry(0.34, 0.4, baseH, 48), wood.pillar, plinthH + baseH / 2],
       // わずかに上すぼまり（エンタシス風）
       [new THREE.CylinderGeometry(0.27, 0.3, shaftH, 48), wood.pillar, shaftBottom + shaftH / 2],
-      [new THREE.CylinderGeometry(0.4, 0.28, capitalH, 48), mat.mahogany, capitalBottom + capitalH / 2],
+      [new THREE.CylinderGeometry(0.4, 0.28, capitalH, 48), wood.pillar, capitalBottom + capitalH / 2],
       [rbox(0.82, abacusH, 0.82), mat.gilt, beamBottom - abacusH / 2],
     ]
   })()
@@ -294,10 +298,10 @@ export function createRoom(): Room {
   // 柱の列に沿って横梁、柱の上を前後に通る縦梁（格天井の骨組み）
   const zRows = [...new Set(PILLARS.map(([, z]) => z))]
   const xCols = [...new Set(PILLARS.map(([x]) => x))]
-  const beamX = rbox(ROOM.width, beamH, 0.38, 0.03)
-  for (const z of zRows) mesh(group, beamX, mat.ceilingTrim, 0, H - beamH / 2, z)
-  const beamZ = rbox(0.34, beamH * 0.8, ROOM.depth, 0.03)
-  for (const x of xCols) mesh(group, beamZ, mat.ceilingTrim, x, H - (beamH * 0.8) / 2, 0)
+  const beamX = grained(rbox(ROOM.width, beamH, 0.38, 0.03), 'x')
+  for (const z of zRows) mesh(group, beamX, wood.beam, 0, H - beamH / 2, z)
+  const beamZ = grained(rbox(0.34, beamH * 0.8, ROOM.depth, 0.03), 'z')
+  for (const x of xCols) mesh(group, beamZ, wood.beam, x, H - (beamH * 0.8) / 2, 0)
 
   // ---- 天窓（梁の間、中央） ----------------------------------------------------
 
@@ -316,10 +320,10 @@ export function createRoom(): Room {
     mesh(group, longSide, mat.gilt, 0, y, cz + d / 2 + t / 2)
     mesh(group, shortSide, mat.gilt, -w / 2 - t / 2, y, cz)
     mesh(group, shortSide, mat.gilt, w / 2 + t / 2, y, cz)
-    const barX = new THREE.BoxGeometry(w, 0.05, 0.05)
-    const barZ = new THREE.BoxGeometry(0.05, 0.05, d)
-    for (const k of [-1, 1]) mesh(group, barX, mat.ceilingTrim, 0, H - 0.04, cz + (k * d) / 6)
-    for (const k of [-1, 0, 1]) mesh(group, barZ, mat.ceilingTrim, (k * w) / 4, H - 0.04, cz)
+    const barX = grained(new THREE.BoxGeometry(w, 0.05, 0.05), 'x')
+    const barZ = grained(new THREE.BoxGeometry(0.05, 0.05, d), 'z')
+    for (const k of [-1, 1]) mesh(group, barX, wood.beam, 0, H - 0.04, cz + (k * d) / 6)
+    for (const k of [-1, 0, 1]) mesh(group, barZ, wood.beam, (k * w) / 4, H - 0.04, cz)
   }
 
   // ---- 内装（interior.ts）：腰壁・付け柱・浮き彫り・蛇腹・天井の間接照明・カーテン ----------

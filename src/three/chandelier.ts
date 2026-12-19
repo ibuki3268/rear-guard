@@ -3,6 +3,7 @@
 // 読み込みは非同期。失敗したときは、手作りのガラスのシャンデリア（すりガラスの葉が段々に重なる形）を代わりに出す。
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { createGlowTexture } from './textures'
 import modelArm from './assets/chandelier/Chandelier_03_arm_1k.jpg?url'
 import modelBin from './assets/chandelier/Chandelier_03.bin?url'
 import modelDiff from './assets/chandelier/Chandelier_03_diff_1k.jpg?url'
@@ -30,10 +31,34 @@ const MODEL_TOP = -0.1
  */
 const MODEL_METALNESS = 0.35
 
+/**
+ * ろうそくの先端（モデルの元の座標。吊り元が原点で下が −y）。モデルの形から調べた値。
+ * 中心から約 0.35m の輪に 12 本、ガラスの火屋のすぐ上
+ */
+const CANDLE_TIPS: readonly (readonly [number, number, number])[] = [
+  [0.071, -0.661, 0.348],
+  [0.241, -0.661, 0.258],
+  [-0.247, -0.661, 0.254],
+  [-0.077, -0.661, 0.345],
+  [0.334, -0.661, 0.115],
+  [0.342, -0.661, -0.077],
+  [-0.337, -0.661, -0.099],
+  [-0.339, -0.661, 0.093],
+  [-0.082, -0.661, -0.34],
+  [-0.249, -0.661, -0.245],
+  [0.254, -0.661, -0.241],
+  [0.088, -0.661, -0.337],
+]
+/** 炎の中心を先端からどれだけ上げるか（元の座標の m） */
+const FLAME_LIFT = 0.012
+/** 炎：まわりのにじみと、明るい芯（大きさは画面上の m 相当） */
+const FLAME_GLOW = { size: 0.7, color: new THREE.Color(0xffa040).multiplyScalar(1.0) } as const
+const FLAME_CORE = { size: 0.16, color: new THREE.Color(0xfff0c0).multiplyScalar(1.8) } as const
+
 /** 天井から吊り下げる長さ m（天井から一番下の飾りまで） */
 const DROP = 1.75
 /** 灯りの強さ（カンデラ）と届く距離 */
-const LIGHT_INTENSITY = 4
+const LIGHT_INTENSITY = 7
 const LIGHT_DISTANCE = 9
 const LIGHT_COLOR = 0xffdcae
 
@@ -174,6 +199,7 @@ export function createChandelier(position: THREE.Vector3): Chandelier {
   }
 
   // ---- 本体：Poly Haven の Chandelier 03（glTF） ----
+  const flameTexture = createGlowTexture()
   let disposed = false
   let model: THREE.Object3D | null = null
   loadModel()
@@ -182,6 +208,7 @@ export function createChandelier(position: THREE.Vector3): Chandelier {
         disposeObject(loaded)
         return
       }
+      loaded.add(createFlames(flameTexture))
       fitModel(loaded)
       model = loaded
       group.add(loaded)
@@ -201,6 +228,7 @@ export function createChandelier(position: THREE.Vector3): Chandelier {
     dispose() {
       disposed = true
       if (model) disposeObject(model)
+      flameTexture.dispose()
       for (const g of geometries) g.dispose()
       for (const m of Object.values(mat)) m.dispose()
     },
@@ -222,6 +250,39 @@ function leafShapeGeometry(): THREE.BufferGeometry {
   }
   g.computeVertexNormals()
   return g
+}
+
+// ---- ろうそくの炎 ----
+
+/**
+ * 12 本のろうそくの炎。まわりの暖かいにじみと、白く明るい芯を、それぞれまとめて1回で描く（Points）。
+ * モデルの子にするので、モデルの拡大に合わせて位置も動く
+ */
+function createFlames(glow: THREE.Texture): THREE.Group {
+  const group = new THREE.Group()
+  group.name = 'candle-flames'
+  const positions = new Float32Array(CANDLE_TIPS.length * 3)
+  CANDLE_TIPS.forEach(([x, y, z], i) => positions.set([x, y + FLAME_LIFT, z], i * 3))
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  for (const look of [FLAME_GLOW, FLAME_CORE]) {
+    const points = new THREE.Points(
+      geometry,
+      new THREE.PointsMaterial({
+        map: glow,
+        color: look.color,
+        size: look.size,
+        sizeAttenuation: true,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    )
+    points.renderOrder = 4
+    group.add(points)
+  }
+  return group
 }
 
 // ---- モデルの読み込み ----
@@ -269,7 +330,7 @@ function fitModel(model: THREE.Object3D): void {
 
 function disposeObject(root: THREE.Object3D): void {
   root.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return
+    if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return
     o.geometry.dispose()
     const materials: THREE.Material[] = Array.isArray(o.material) ? o.material : [o.material]
     for (const m of materials) {

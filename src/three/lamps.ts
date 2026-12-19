@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { createWoodMaterial, disposeWoodMaterial } from './woodTextures'
 
 /** 点光源の強さ（カンデラ）・届く距離・色 */
-const LIGHT_INTENSITY = 4.5
+const LIGHT_INTENSITY = 6.5
 const LIGHT_DISTANCE = 5.5
 const LIGHT_COLOR = 0xffb870
 

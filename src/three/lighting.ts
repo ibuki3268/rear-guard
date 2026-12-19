@@ -36,7 +36,7 @@ export const SUN_DIRECTION: readonly [number, number, number] = (() => {
 // ---- 明るさ（暗くならないことを最優先に、ここで調整する） ------------------------------
 
 /** 部屋全体のやわらかい光。下げるほど明暗が強くなる */
-const AMBIENT_INTENSITY = 0.42
+const AMBIENT_INTENSITY = 0.78
 const AMBIENT_SKY = 0xffe2c0
 const AMBIENT_GROUND = 0x3a1a10
 /** 窓からの日差し */

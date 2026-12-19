@@ -1,8 +1,9 @@
-// 内装のテクスチャ（手続き生成）。Canvas に描く。木目だけは Poly Haven の写真素材（woodTextures.ts）。
+// 内装のテクスチャ（手続き生成）。Canvas に描く。木の部分は、Poly Haven の写真の木目（woodTextures.ts）が届いたら描き直す。
 // 参考にした内装：クラシックなホテルのラウンジ（濃いマホガニーの板張りに金の縁取り、金の額縁の飾りパネル、
 // 暗い木と金の格天井、部屋いっぱいの深紅のカーペット）。
 // 乱数は固定の種から作る（Math.random を使わない）。毎回同じ模様になる。
 import * as THREE from 'three'
+import { whenWoodImage } from './woodTextures'
 
 /** 固定の種の乱数（mulberry32） */
 function seeded(seed: number): () => number {
@@ -65,6 +66,19 @@ function woodGrain(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   }
 }
 
+/**
+ * 下地の木：写真の木目が届いていればそれを敷いて少し暗くし、無ければ描いた木目
+ */
+function fillWood(ctx: CanvasRenderingContext2D, size: number, wood: HTMLImageElement | null, rand: () => number): void {
+  if (wood) {
+    ctx.drawImage(wood, 0, 0, size, size)
+    ctx.fillStyle = 'rgba(40, 14, 6, 0.35)'
+    ctx.fillRect(0, 0, size, size)
+  } else {
+    woodGrain(ctx, 0, 0, size, size, rand)
+  }
+}
+
 // ---- 金の額縁の飾りパネル（壁の上部） ---------------------------------------------------
 
 /** 飾りパネルの1単位の大きさ m */
@@ -77,48 +91,57 @@ export const UPPER_PANEL_TILE = { width: 1.3, height: 1.3 } as const
 export function createUpperPanelTexture(): THREE.CanvasTexture {
   const size = 512
   const [c, ctx] = canvas(size, size)
-  const rand = seeded(37)
-  // 周りのマホガニー
-  ctx.fillStyle = '#4a2414'
-  ctx.fillRect(0, 0, size, size)
-  woodGrain(ctx, 0, 0, size, size, rand)
+  /** 描く。wood が届く前は描いた木目、届いたら写真の木目で描き直す */
+  const paint = (wood: HTMLImageElement | null) => {
+    const rand = seeded(37)
+    // 周りのマホガニー
+    ctx.fillStyle = '#4a2414'
+    ctx.fillRect(0, 0, size, size)
+    fillWood(ctx, size, wood, rand)
 
-  const m = 46
-  const inner = size - m * 2
-  // 布の地
-  ctx.fillStyle = '#5a1a16'
-  ctx.fillRect(m, m, inner, inner)
-  // ダマスク柄：ひし形の格子に、葉を4枚組み合わせた花
-  const cell = inner / 4
-  for (let gy = 0; gy < 4; gy++) {
-    for (let gx = 0; gx < 4; gx++) {
-      const cx = m + (gx + 0.5) * cell
-      const cy = m + (gy + 0.5) * cell
-      ctx.fillStyle = 'rgba(150, 70, 40, 0.35)'
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2 + Math.PI / 4
+    const m = 46
+    const inner = size - m * 2
+    // 布の地
+    ctx.fillStyle = '#5a1a16'
+    ctx.fillRect(m, m, inner, inner)
+    // ダマスク柄：ひし形の格子に、葉を4枚組み合わせた花
+    const cell = inner / 4
+    for (let gy = 0; gy < 4; gy++) {
+      for (let gx = 0; gx < 4; gx++) {
+        const cx = m + (gx + 0.5) * cell
+        const cy = m + (gy + 0.5) * cell
+        ctx.fillStyle = 'rgba(150, 70, 40, 0.35)'
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + Math.PI / 4
+          ctx.beginPath()
+          ctx.ellipse(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14, 16, 7, a, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        ctx.fillStyle = 'rgba(190, 130, 60, 0.35)'
         ctx.beginPath()
-        ctx.ellipse(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14, 16, 7, a, 0, Math.PI * 2)
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2)
         ctx.fill()
       }
-      ctx.fillStyle = 'rgba(190, 130, 60, 0.35)'
-      ctx.beginPath()
-      ctx.arc(cx, cy, 5, 0, Math.PI * 2)
-      ctx.fill()
     }
+    // 金の額縁：外側が明るく、内側に影
+    const frame = (inset: number, width: number, color: string) => {
+      ctx.strokeStyle = color
+      ctx.lineWidth = width
+      ctx.strokeRect(m - inset, m - inset, inner + inset * 2, inner + inset * 2)
+    }
+    frame(12, 10, '#8a6224')
+    frame(14, 4, '#d6aa5a')
+    frame(6, 3, '#5a3a10')
+    frame(2, 2, '#c49446')
+    grain(ctx, size, size, 10, rand)
   }
-  // 金の額縁：外側が明るく、内側に影
-  const frame = (inset: number, width: number, color: string) => {
-    ctx.strokeStyle = color
-    ctx.lineWidth = width
-    ctx.strokeRect(m - inset, m - inset, inner + inset * 2, inner + inset * 2)
-  }
-  frame(12, 10, '#8a6224')
-  frame(14, 4, '#d6aa5a')
-  frame(6, 3, '#5a3a10')
-  frame(2, 2, '#c49446')
-  grain(ctx, size, size, 10, rand)
-  return toTexture(c)
+  paint(null)
+  const texture = toTexture(c)
+  whenWoodImage('table', (image) => {
+    paint(image)
+    texture.needsUpdate = true
+  })
+  return texture
 }
 
 // ---- 格天井 ----------------------------------------------------------------------
@@ -130,42 +153,51 @@ export const COFFER_TILE = 1.1
 export function createCofferTexture(): THREE.CanvasTexture {
   const size = 512
   const [c, ctx] = canvas(size, size)
-  const rand = seeded(41)
-  // 格子（梁）
-  ctx.fillStyle = '#3a1e12'
-  ctx.fillRect(0, 0, size, size)
-  woodGrain(ctx, 0, 0, size, size, rand)
-  const b = 60
-  // 段々にへこむ区画：外から内へ、少しずつ色を変える
-  const steps: [number, string][] = [
-    [b, '#c09048'],
-    [b + 6, '#4a2418'],
-    [b + 26, '#a87a36'],
-    [b + 31, '#6a2a1c'],
-  ]
-  for (const [inset, color] of steps) {
-    ctx.fillStyle = color
-    ctx.fillRect(inset, inset, size - inset * 2, size - inset * 2)
-  }
-  // ロゼット
-  const cx = size / 2
-  ctx.fillStyle = 'rgba(200, 150, 70, 0.85)'
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2
+  /** 描く。wood が届く前は描いた木目、届いたら写真の木目で描き直す */
+  const paint = (wood: HTMLImageElement | null) => {
+    const rand = seeded(41)
+    // 格子（梁）
+    ctx.fillStyle = '#3a1e12'
+    ctx.fillRect(0, 0, size, size)
+    fillWood(ctx, size, wood, rand)
+    const b = 60
+    // 段々にへこむ区画：外から内へ、少しずつ色を変える
+    const steps: [number, string][] = [
+      [b, '#c09048'],
+      [b + 6, '#4a2418'],
+      [b + 26, '#a87a36'],
+      [b + 31, '#6a2a1c'],
+    ]
+    for (const [inset, color] of steps) {
+      ctx.fillStyle = color
+      ctx.fillRect(inset, inset, size - inset * 2, size - inset * 2)
+    }
+    // ロゼット
+    const cx = size / 2
+    ctx.fillStyle = 'rgba(200, 150, 70, 0.85)'
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2
+      ctx.beginPath()
+      ctx.ellipse(cx + Math.cos(a) * 26, cx + Math.sin(a) * 26, 22, 9, a, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#e0b866'
     ctx.beginPath()
-    ctx.ellipse(cx + Math.cos(a) * 26, cx + Math.sin(a) * 26, 22, 9, a, 0, Math.PI * 2)
+    ctx.arc(cx, cx, 12, 0, Math.PI * 2)
     ctx.fill()
+    // 梁の中心の金線
+    ctx.fillStyle = 'rgba(200, 150, 70, 0.6)'
+    ctx.fillRect(0, 0, size, 3)
+    ctx.fillRect(0, 0, 3, size)
+    grain(ctx, size, size, 10, rand)
   }
-  ctx.fillStyle = '#e0b866'
-  ctx.beginPath()
-  ctx.arc(cx, cx, 12, 0, Math.PI * 2)
-  ctx.fill()
-  // 梁の中心の金線
-  ctx.fillStyle = 'rgba(200, 150, 70, 0.6)'
-  ctx.fillRect(0, 0, size, 3)
-  ctx.fillRect(0, 0, 3, size)
-  grain(ctx, size, size, 10, rand)
-  return toTexture(c)
+  paint(null)
+  const texture = toTexture(c)
+  whenWoodImage('table', (image) => {
+    paint(image)
+    texture.needsUpdate = true
+  })
+  return texture
 }
 
 // ---- 部屋いっぱいのカーペット ----------------------------------------------------------

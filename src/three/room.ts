@@ -153,6 +153,12 @@ export function createRoom(): Room {
     pillar: createWoodMaterial({ kind: 'table', repeat: [1.2, 2.6], tint: PILLAR_WOOD_TINT }),
     // 窓と扉のアーチ枠（押し出し形。UV が実寸 m）
     frame: createWoodMaterial({ kind: 'table', repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table], tint: 0xd8a890 }),
+    // 扉のアーチ枠：柱と同じ木の色（PILLAR_WOOD_TINT）
+    doorFrame: createWoodMaterial({
+      kind: 'table',
+      repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table],
+      tint: PILLAR_WOOD_TINT,
+    }),
     // 梁・巾木・廻り縁・窓の桟・扉の鏡板・天窓の桟など、箱の部品（applyWoodUV で木目の向きを付ける）
     part: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc89078 }),
     // 部屋いっぱいのカーペット：起毛のボア生地（Poly Haven の素材）を深い赤に染める。
@@ -292,7 +298,7 @@ export function createRoom(): Room {
     const w = DOOR.width
     const rectH = DOOR.rectH
     const g = walls.back
-    mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), wood.frame, 0, 0, 0)
+    mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), wood.doorFrame, 0, 0, 0)
     for (const side of [-1, 1]) {
       const lx = side * (w / 4)
       const leaf = rbox(w / 2 - 0.02, rectH - 0.02, 0.07)

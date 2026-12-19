@@ -97,7 +97,8 @@ const DOOR_ARCH = { bricks: 17, thickness: 0.3, keystoneExtra: 0.12, joint: 0.08
 const TRANSOM_BARS = { arcs: [0.24, 0.62], spokes: [30, 60, 90, 120, 150], width: 0.035 } as const
 
 /** シャンデリアの吊り元。扉の手前、奥の柱の列との間の天井（中央は天窓なので避ける） */
-const CHANDELIER_AT = new THREE.Vector3(0, ROOM.height, -3.7)
+// 扉の上の扇窓に正面から重ならないよう、天井の円盤（半径 1.3m）が手前の梁にかからない範囲で手前へ寄せる
+const CHANDELIER_AT = new THREE.Vector3(0, ROOM.height, -3.3)
 
 /**
  * テーブルランプの置き場所 (x, z)。部屋の四隅寄り。

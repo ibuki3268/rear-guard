@@ -1,0 +1,37 @@
+[
+  {
+    "name": "触りすぎ恐竜",
+    "scientificName": "Continua frictionis",
+    "features": "触れられると顎を開き、館内放送を怒らせる。",
+    "diet": "来館者の好奇心",
+    "danger": 3
+  },
+  {
+    "name": "注意された壺",
+    "scientificName": "Vasa admonitus",
+    "features": "触れると小さい壺を増やし、警告を増幅する。",
+    "diet": "館内放送",
+    "danger": 2
+  },
+  {
+    "name": "お触り記録像",
+    "scientificName": "Statua tactilis",
+    "features": "来館者の動きを追い、くしゃみを再現する。",
+    "diet": "静かな注目",
+    "danger": 1
+  },
+  {
+    "name": "水槽の監視魚",
+    "scientificName": "Piscis speculator",
+    "features": "ガラス越しの指先を見つけると群れで集まる。",
+    "diet": "指さしと小さな波紋",
+    "danger": 2
+  },
+  {
+    "name": "額縁の鼻長伯爵",
+    "scientificName": "Comes nasutus",
+    "features": "注目を浴びるほど鼻が少しずつ伸びる。",
+    "diet": "視線と館内放送",
+    "danger": 2
+  }
+]

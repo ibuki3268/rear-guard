@@ -243,7 +243,7 @@ export function createVaseExhibit(options: VaseOptions = {}): VaseExhibit {
     // 回転盤の爆速スピンと減衰
     turntable.rotation.y += spinSpeed * dt;
     const baseSpeed = touchCount > 0 ? 1.4 + Math.min(touchCount * 0.55, 5.0) : 0.4;
-    spinSpeed = THREE.MathUtils.lerp(spinSpeed, baseSpeed, dt * 0.9);
+    spinSpeed = THREE.MathUtils.lerp(spinSpeed, baseSpeed, Math.min(1, dt * 0.9));
 
     // 怒り度に応じて親の壺が赤熱→黄金に光る
     const rage = Math.min(touchCount / 6, 1);

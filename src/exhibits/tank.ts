@@ -393,7 +393,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
         f.baseHeight + Math.sin(elapsed * 2.5 + f.phase) * 0.05 + panicY,
         Math.sin(f.angle) * rz + f.zOffset * (1 - gather) + gather * 0.26
       );
-      f.mesh.rotation.y = -f.angle;
+      f.mesh.rotation.y = -f.angle - Math.PI / 2;
       f.tail.rotation.y = Math.sin(elapsed * (10 + gather * 28) + f.phase) * 0.55;
     }
 

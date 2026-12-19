@@ -87,7 +87,6 @@ const rig = createCameraRig(camera, config, shakeRng)
 // createGameFlow は作った時点で最初の mode:changed（attract）を出すので、購読はその前に置く
 events.on('mode:changed', ({ to }) => rig.setMode(to))
 const game = createGameFlow({ config, clock, rng, bus: events })
-const escapeRun = createEscapeRun({ rng, bus: events, clock })
 const ESCAPE_DOOR_PAUSE_MS = 2_000
 let escapeDoorTimer: number | undefined
 
@@ -97,15 +96,20 @@ function cancelEscapeDoorTimer(): void {
   escapeDoorTimer = undefined
 }
 
-function finishEscapeAttempt(): void {
-  const result = escapeRun.finishAttempt()
-  if (result !== 'escaped') return
+function scheduleEscapeDoor(): void {
+  cancelEscapeDoorTimer()
   escapeDoorTimer = window.setTimeout(() => {
     escapeDoorTimer = undefined
     if (game.sessionType !== 'escape' || !escapeRun.finished) return
     room.openDoor()
     rig.leaveRoom(() => escapeRun.complete())
   }, ESCAPE_DOOR_PAUSE_MS)
+}
+
+const escapeRun = createEscapeRun({ rng, bus: events, clock, onEscaped: scheduleEscapeDoor })
+
+function finishEscapeAttempt(): void {
+  escapeRun.finishAttempt()
 }
 
 /** 展示物を床の (x, z) に置き、rotY だけ回す（正面は +Z） */

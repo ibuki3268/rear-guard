@@ -19,8 +19,9 @@ export function createEscapeRun(options: {
   rng: Rng
   bus: GameEventBus
   clock: Clock
+  onEscaped?: () => void
 }): EscapeRun {
-  const { rng, bus, clock } = options
+  const { rng, bus, clock, onEscaped } = options
   let puzzle: EscapePuzzle | null = null
   let step = 0
   let mistakes = 0
@@ -74,6 +75,7 @@ export function createEscapeRun(options: {
         finished = true
         awaitingEscape = true
         emit('playing', 'すべての手順を確認しました。出口へ向かいます。')
+        onEscaped?.()
         return 'escaped'
       }
       emit('playing', '正解。次の作品を確認してください。')

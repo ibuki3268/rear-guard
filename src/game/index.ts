@@ -166,7 +166,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
           elapsed_ms: Math.max(0, Math.floor(at() - playStartedAt)),
         }, config.apiTimeoutMs)
       }
-      broadcastFor(id)
+      if (sessionType === 'gallery') broadcastFor(id)
 
       // 結果に入るのは、全部そろった最初の1回だけ（結果の中で触っても、入り直さない）
       if (sessionType === 'gallery' && mode !== 'result' && ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {

@@ -16,6 +16,8 @@ import { Progress } from './Progress'
 import { TitleScreen } from './TitleScreen'
 import { WelcomeTransition } from './WelcomeTransition'
 
+const ESCAPE_END_RESET_MS = 45_000
+
 export function Ui({
   bus,
   clock,
@@ -85,6 +87,15 @@ export function Ui({
     setScreen('title')
   }, [game, onReturnTitle])
 
+  useEffect(() => {
+    if (
+      screen !== 'exhibition'
+      || (escapeState?.status !== 'escaped' && escapeState?.status !== 'bad-end')
+    ) return
+    const timeoutId = window.setTimeout(returnToTitle, ESCAPE_END_RESET_MS)
+    return () => window.clearTimeout(timeoutId)
+  }, [escapeState?.status, returnToTitle, screen])
+
   return (
     <>
       {/* 水滴は字幕より奥に置く（字幕がぼけないように） */}
@@ -103,7 +114,9 @@ export function Ui({
           }}
         />
       )}
-      {debug && screen === 'exhibition' && <DevPanel bus={bus} clock={clock} game={game} />}
+      {debug && screen === 'exhibition' && sessionType === 'gallery' && (
+        <DevPanel bus={bus} clock={clock} game={game} />
+      )}
       {screen === 'title' && (
         <TitleScreen
           onStart={(type) => {

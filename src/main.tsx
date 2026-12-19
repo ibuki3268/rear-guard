@@ -105,15 +105,13 @@ const ownRandom = (salt: number) => {
 
 // 配置は design.md「3. 博物館感」：奥壁に壺と恐竜、左壁に絵画、右壁に水槽（窓の間）、中央手前に像
 // 旧形式は作り直せるよう、作り方（関数）ごと渡す
-const vaseRandom = ownRandom(0x1a2b3c4d)
-const tankRandom = ownRandom(0x2b3c4d5e)
-const paintingRandom = ownRandom(0x3c4d5e6f)
-const dinoRandom = ownRandom(0x4d5e6f70)
+// 作り直すたびに同じ種から乱数列を作り直す。続きの乱数を使うと、それまでに引いた回数
+// （雷の回数・フレームの刻み）で見た目が変わり、「触る前の状態」に戻らなくなる
 const legacyExhibits = [
-  place(wrapLegacy('vase', () => createVaseExhibit({ random: vaseRandom })), -3.5, -4.4),
-  place(wrapLegacy('aquarium', () => createTankExhibit({ random: tankRandom })), 7.2, -1.8, -Math.PI / 2),
-  place(wrapLegacy('painting', () => createPaintingExhibit({ random: paintingRandom })), -6.8, -0.6, Math.PI / 2),
-  place(wrapLegacy('dino', () => createDinoExhibit({ random: dinoRandom })), 3.5, -4.4, Math.PI), // 頭の向きを左右逆に
+  place(wrapLegacy('vase', () => createVaseExhibit({ random: ownRandom(0x1a2b3c4d) })), -3.5, -4.4),
+  place(wrapLegacy('aquarium', () => createTankExhibit({ random: ownRandom(0x2b3c4d5e) })), 7.2, -1.8, -Math.PI / 2),
+  place(wrapLegacy('painting', () => createPaintingExhibit({ random: ownRandom(0x3c4d5e6f) })), -6.8, -0.6, Math.PI / 2),
+  place(wrapLegacy('dino', () => createDinoExhibit({ random: ownRandom(0x4d5e6f70) })), 3.5, -4.4, Math.PI), // 頭の向きを左右逆に
 ]
 const statue = place(createMarbleBustExhibit(ctx), 0, 0.8)
 const exhibits: Exhibit[] = [legacyExhibits[0], statue, ...legacyExhibits.slice(1)]

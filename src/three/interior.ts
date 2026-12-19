@@ -87,7 +87,16 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
     pilaster: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xd8a890 }),
     // 手すり・蛇腹：横の木目
     trim: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc89078 }),
+    // カーテン：金茶のサテン（Crepe Satin）。UV は布の実寸 ÷ 0.26m（fabricUV）。見る角度でつやが出る
+    drape: createWoodMaterial({
+      kind: 'satin',
+      repeat: [1, 1],
+      tint: new THREE.Color(0.7, 0.62, 0.45),
+      sheen: new THREE.Color(0xe0b060),
+      sheenRoughness: 0.4,
+    }),
   }
+  wood.drape.side = THREE.DoubleSide
 
   const mat = {
     relief: new THREE.MeshStandardMaterial({
@@ -102,15 +111,6 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
       transparent: true,
       depthWrite: false,
       toneMapped: false,
-    }),
-    // 金茶のサテン：見る角度でつやが出る
-    drape: new THREE.MeshPhysicalMaterial({
-      color: 0x8a6a30,
-      roughness: 0.6,
-      sheen: 1,
-      sheenColor: new THREE.Color(0xe0b060),
-      sheenRoughness: 0.4,
-      side: THREE.DoubleSide,
     }),
     sheer: new THREE.MeshStandardMaterial({
       color: 0xf6f2ea,
@@ -282,7 +282,7 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
     const z = 0.27
     for (const side of [-1, 1]) {
       // 厚手のカーテン：窓枠の外側に、ひだを寄せて垂らす。腰の高さで束ねて少しくびれる
-      const drape = new THREE.Mesh(curtainGeometry(0.6, rodY, 7, 0.05, 1.25), mat.drape)
+      const drape = new THREE.Mesh(fabricUV(curtainGeometry(0.6, rodY, 7, 0.05, 1.25), 0.6, rodY), wood.drape)
       drape.position.set(o.center + side * (o.half + 0.18), 0, z)
       group.add(drape)
       geometries.push(drape.geometry)
@@ -292,15 +292,10 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
       sheer.renderOrder = 3
       group.add(sheer)
       geometries.push(sheer.geometry)
-      // 房飾り（タッセル）
-      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.16, 12), mat.brass)
-      tassel.position.set(o.center + side * (o.half + 0.18), 1.18, z + 0.08)
-      tassel.rotation.x = Math.PI
-      group.add(tassel)
-      geometries.push(tassel.geometry)
     }
     // スワッグ：窓の上部に、布を2つの弧で波打たせて掛ける
-    const swag = new THREE.Mesh(swagGeometry(o.half * 2 + 0.7, 0.75, 0.32), mat.drape)
+    const swagWidth = o.half * 2 + 0.7
+    const swag = new THREE.Mesh(fabricUV(swagGeometry(swagWidth, 0.75, 0.32), swagWidth, 0.75), wood.drape)
     swag.position.set(o.center, rodY + 0.05, z + 0.06)
     group.add(swag)
     geometries.push(swag.geometry)
@@ -384,6 +379,14 @@ function coveGeometry(length: number, ceilingY: number): THREE.BufferGeometry {
 /**
  * スワッグ（窓上の飾り布）。幅 width、上端が原点、下へ垂れる。2つの弧の形にたるみ、横向きのひだが入る
  */
+/** 0〜1 の UV を、布の実寸（幅・高さ m）÷ サテンの1枚の大きさに引き伸ばす */
+function fabricUV(g: THREE.BufferGeometry, width: number, height: number): THREE.BufferGeometry {
+  const uv = g.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (uv.getX(i) * width) / WOOD_TILE.satin, (uv.getY(i) * height) / WOOD_TILE.satin)
+  }
+  return g
+}
 function swagGeometry(width: number, height: number, sag: number): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(width, 1, 48, 12)
   const pos = g.getAttribute('position')

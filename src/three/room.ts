@@ -86,6 +86,8 @@ const RUNNER = { width: 2.8, length: 8.7 } as const
 const RUNNER_GOLD = new THREE.Color(0.85, 0.54, 0.17)
 const RUNNER_GOLD_SHADOW = new THREE.Color(0.3, 0.16, 0.03)
 
+/** 柱の木の色（扇窓のアーチも同じ色にそろえる） */
+const PILLAR_WOOD_TINT = new THREE.Color(1.3, 1.1, 1.0)
 /** 扉（奥壁の中央）の寸法 */
 const DOOR = { width: 1.9, rectH: 2.4, frame: 0.18 } as const
 /**
@@ -148,7 +150,7 @@ export function createRoom(): Room {
   // 木目（Poly Haven の素材、woodTextures.ts）
   const wood = {
     // 柱の胴（円柱。UV は横が一周 ≒ 1.8m、縦が高さ ≒ 3.9m）：縦の木目
-    pillar: createWoodMaterial({ kind: 'table', repeat: [1.2, 2.6], tint: new THREE.Color(1.3, 1.1, 1.0) }),
+    pillar: createWoodMaterial({ kind: 'table', repeat: [1.2, 2.6], tint: PILLAR_WOOD_TINT }),
     // 窓と扉のアーチ枠（押し出し形。UV が実寸 m）
     frame: createWoodMaterial({ kind: 'table', repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table], tint: 0xd8a890 }),
     // 梁・巾木・廻り縁・窓の桟・扉の鏡板・天窓の桟など、箱の部品（applyWoodUV で木目の向きを付ける）
@@ -180,17 +182,17 @@ export function createRoom(): Room {
     }),
     // 扉の上の扇窓のアーチ：扉の枠と同じ基本の木目。押し出し形の UV は実寸 m なので、1 ÷ 1.5m で繰り返す。
     // くさびごとに回して並べるので、木目が放射状に流れる。くさびごとの濃淡は setColorAt で掛け合わせる
-    // 壁の暗い板に埋もれないよう、扉の枠より明るめに
+    // 柱と同じ木目・色（PILLAR_WOOD_TINT）
     archWood: createWoodMaterial({
       kind: 'table',
       repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table],
-      tint: new THREE.Color(1.4, 1.1, 0.95),
+      tint: PILLAR_WOOD_TINT,
     }),
     // 要石は少し明るい木で、アクセントに
     keystone: createWoodMaterial({
       kind: 'table',
       repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table],
-      tint: new THREE.Color(1.8, 1.4, 1.15),
+      tint: PILLAR_WOOD_TINT.clone().multiplyScalar(1.25),
     }),
     // 扉の扉板と鏡板：マホガニー（Dark Wood）を濃い色に。UV は applyWoodUV で 2m ごとに 1 なので繰り返しは 1
     doorLeaf: createWoodMaterial({ kind: 'dark', repeat: [1, 1], tint: new THREE.Color(0.55, 0.42, 0.38) }),
@@ -369,8 +371,8 @@ export function createRoom(): Room {
     const bricks = new THREE.InstancedMesh(wedge(r1), wood.archWood, n - 1)
     const m4 = new THREE.Matrix4()
     // くさびの区切りが分かる程度の濃淡
-    const light = new THREE.Color(1.15, 1.12, 1.1)
-    const dark = new THREE.Color(0.85, 0.83, 0.82)
+    const light = new THREE.Color(1.08, 1.08, 1.08)
+    const dark = new THREE.Color(0.92, 0.92, 0.92)
     let index = 0
     for (let i = 0; i < n; i++) {
       if (i === keyIndex) continue

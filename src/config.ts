@@ -91,6 +91,12 @@ export function loadConfig(search: string): Readonly<Config> {
         console.warn(`[config] ${key}=${raw} は負のため無視`)
         continue
       }
+      // 0 以下だと毎フレーム無操作扱いになり、PLAY が即リセットされる
+      // apiTimeout も 0 以下だと通信が始まる前に打ち切られ、常にフォールバックになる
+      if ((key === 'idleReset' || key === 'apiTimeout') && value <= 0) {
+        console.warn(`[config] ${key}=${raw} は 0 以下のため無視`)
+        continue
+      }
       setNumber(config, value)
     } else if (key === 'degrade') {
       const steps = raw.split(',').map((s) => s.trim())

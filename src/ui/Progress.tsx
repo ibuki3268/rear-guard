@@ -27,7 +27,7 @@ type Counts = Partial<Record<ExhibitId, number>>
 
 export function Progress({ bus }: { bus: GameEventBus }) {
   const [counts, setCounts] = useState<Counts>({})
-  const [hidden, setHidden] = useState(false)
+  const [hidden, setHidden] = useState(true)
 
   useEffect(() => {
     const offTouched = bus.on('exhibit:touched', ({ id }) => {

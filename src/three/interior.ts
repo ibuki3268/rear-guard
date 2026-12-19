@@ -372,7 +372,7 @@ function coveGeometry(length: number, ceilingY: number): THREE.BufferGeometry {
   const c = COVE_COLOR
   g.setAttribute('color', new THREE.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b, 0, 0, 0, 0, 0, 0], 3))
   // 下から見える向き
-  g.setIndex([0, 2, 1, 0, 3, 2])
+  g.setIndex([0, 1, 2, 0, 2, 3])
   return g
 }
 

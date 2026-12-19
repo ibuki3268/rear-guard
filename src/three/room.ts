@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { ExhibitId } from '../contracts'
-import { createLighting, type SpotPlacement } from './lighting'
+import { createLighting, type SpotPlacement, type WindowOpening } from './lighting'
 
 export const ROOM = { width: 16, depth: 11, height: 5 } as const
 
@@ -47,6 +47,21 @@ const SPOT_FROM: Readonly<Record<ExhibitId, readonly [number, number, number]>> 
   painting: [-5.6, 4.75, -0.6],
   aquarium: [5.4, 4.75, -0.5],
 }
+
+/** 展示物のスポットライト（取り付け位置 → 照らす点）。埃を円錐の中で光らせるとき（src/effects/）にも使う */
+export const SPOTS: readonly SpotPlacement[] = (Object.keys(EXHIBIT_LAYOUT) as ExhibitId[]).map((id) => ({
+  from: SPOT_FROM[id],
+  target: EXHIBIT_LAYOUT[id].focus,
+}))
+
+/** 窓の開口（ワールド座標）。光の筋と、埃を光らせる判定に使う */
+export const WINDOWS: readonly WindowOpening[] = WINDOW_Z.map((centerZ) => ({
+  planeX: ROOM.width / 2 - 0.02,
+  centerZ,
+  sillY: WINDOW_SIZE.sillY,
+  width: WINDOW_SIZE.width,
+  rectH: WINDOW_SIZE.rectH,
+}))
 
 export interface Room {
   readonly object: THREE.Group
@@ -245,20 +260,7 @@ export function createRoom(): Room {
 
   // ---- 照明（lighting.ts）。明暗と、窓の光の筋・展示物のスポット ---------------------
 
-  const spots: SpotPlacement[] = (Object.keys(EXHIBIT_LAYOUT) as ExhibitId[]).map((id) => ({
-    from: SPOT_FROM[id],
-    target: EXHIBIT_LAYOUT[id].focus,
-  }))
-  const lighting = createLighting({
-    windows: WINDOW_Z.map((centerZ) => ({
-      planeX: HW - 0.02,
-      centerZ,
-      sillY: WINDOW_SIZE.sillY,
-      width: WINDOW_SIZE.width,
-      rectH: WINDOW_SIZE.rectH,
-    })),
-    spots,
-  })
+  const lighting = createLighting({ windows: WINDOWS, spots: SPOTS })
   group.add(lighting.object)
 
   return {

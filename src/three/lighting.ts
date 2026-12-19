@@ -48,8 +48,9 @@ const SKY_COLOR = 0xdfe8ff
 /** 展示物のスポットライト（カンデラ） */
 const SPOT_INTENSITY = 55
 const SPOT_COLOR = 0xfff0d6
-/** スポットの広がり（半角、ラジアン）とふちのぼかし */
-const SPOT_ANGLE = 0.36
+/** スポットの広がり（半角、ラジアン）。埃を円錐の中で光らせるとき（src/effects/）にも使う */
+export const SPOT_ANGLE = 0.36
+/** スポットのふちのぼかし */
 const SPOT_PENUMBRA = 0.6
 
 /** 光の筋の濃さ */

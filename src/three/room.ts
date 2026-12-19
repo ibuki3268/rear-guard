@@ -21,7 +21,7 @@ export const PILLARS: readonly (readonly [number, number])[] = [
 ]
 
 /** 右壁のアーチ窓の中心（ワールド z）。水槽をこの間に置いて窓光を受けさせる */
-export const WINDOW_Z: readonly number[] = [-3.4, 2.4]
+export const WINDOW_Z: readonly number[] = [-3.9, 3.1]
 /** アーチ窓の寸法（幅・長方形部分の高さ・下端の高さ） */
 export const WINDOW_SIZE = { width: 1.4, rectH: 1.8, sillY: 1.2 } as const
 

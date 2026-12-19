@@ -9,6 +9,7 @@ import type { GameFlow } from '../game'
 import { Broadcast } from './Broadcast'
 import { DevPanel } from './DevPanel'
 import { GuideScreen } from './GuideScreen'
+import { LensSplash } from './LensSplash'
 import { Progress } from './Progress'
 import { TitleScreen } from './TitleScreen'
 import { WelcomeTransition } from './WelcomeTransition'
@@ -41,6 +42,8 @@ export function Ui({ bus, clock, debug, game, onStartAttract }: {
 
   return (
     <>
+      {/* 水滴は字幕より奥に置く（字幕がぼけないように） */}
+      <LensSplash bus={bus} />
       <Broadcast bus={bus} />
       <Progress bus={bus} />
       {debug && screen === 'exhibition' && <DevPanel bus={bus} clock={clock} game={game} />}

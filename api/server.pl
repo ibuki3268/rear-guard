@@ -257,6 +257,8 @@ CLIENT: while (my $client = $server->accept) {
                 api_error($client, 400, 'INVALID_LENGTH', 'A valid Content-Length is required');
             } elsif ($length > $max_request_body_bytes) {
                 api_error($client, 413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
+            } elsif (length($body) > $length) {
+                api_error($client, 400, 'INVALID_LENGTH', 'Request body exceeds Content-Length');
             } else {
                 while (length($body) < $length) {
                     my $remaining = $read_deadline - time();
@@ -268,44 +270,46 @@ CLIENT: while (my $client = $server->accept) {
                     last unless defined($read) && $read > 0;
                     $body .= $chunk;
                 }
-                my $input = length($body) == $length ? eval { $json->decode($body) } : undef;
-                if (!defined($input) && length($body) != $length) {
+                if (length($body) < $length) {
                     api_error($client, 408, 'REQUEST_TIMEOUT', 'Timed out reading request body');
-                } elsif ($@ || ref($input) ne 'HASH') {
-                    api_error($client, 400, 'INVALID_JSON', 'Request body must be JSON');
-                } elsif (!defined $input->{event}
-                    || ref($input->{event})
-                    || !$allowed_events{$input->{event}}
-                    || !defined $input->{anger}
-                    || ref($input->{anger})
-                    || $input->{anger} !~ /\A[0-3]\z/
-                    || !defined $input->{elapsed_ms}
-                    || ref($input->{elapsed_ms})
-                    || $input->{elapsed_ms} !~ /\A\d+\z/) {
-                    api_error($client, 400, 'INVALID_LOG', 'event, anger, and elapsed_ms are required');
                 } else {
-                    my $allowed_exhibit = !defined $input->{exhibit}
-                        || (!ref($input->{exhibit}) && $allowed_exhibits{$input->{exhibit}});
-                    my $requires_exhibit = $input->{event} eq 'exhibit:touched';
-                    if (!$allowed_exhibit || ($requires_exhibit && !defined $input->{exhibit})) {
-                        api_error($client, 400, 'INVALID_LOG', 'Log fields are invalid');
+                    my $input = eval { $json->decode($body) };
+                    if ($@ || ref($input) ne 'HASH') {
+                        api_error($client, 400, 'INVALID_JSON', 'Request body must be JSON');
+                    } elsif (!defined $input->{event}
+                        || ref($input->{event})
+                        || !$allowed_events{$input->{event}}
+                        || !defined $input->{anger}
+                        || ref($input->{anger})
+                        || $input->{anger} !~ /\A[0-3]\z/
+                        || !defined $input->{elapsed_ms}
+                        || ref($input->{elapsed_ms})
+                        || $input->{elapsed_ms} !~ /\A\d+\z/) {
+                        api_error($client, 400, 'INVALID_LOG', 'event, anger, and elapsed_ms are required');
                     } else {
-                        my %record = (
-                            event => $input->{event},
-                            anger => int($input->{anger}),
-                            elapsed_ms => int($input->{elapsed_ms}),
-                        );
-                        $record{exhibit} = $input->{exhibit} if defined $input->{exhibit};
-                        my $line = $json->encode(\%record);
-                        if (!open my $log, '>>:raw', "$root/api/data/log.jsonl") {
-                            api_error($client, 500, 'LOG_WRITE_FAILED', 'Could not write play log');
+                        my $allowed_exhibit = !defined $input->{exhibit}
+                            || (!ref($input->{exhibit}) && $allowed_exhibits{$input->{exhibit}});
+                        my $requires_exhibit = $input->{event} eq 'exhibit:touched';
+                        if (!$allowed_exhibit || ($requires_exhibit && !defined $input->{exhibit})) {
+                            api_error($client, 400, 'INVALID_LOG', 'Log fields are invalid');
                         } else {
-                            my $write_ok = print {$log} $line, "\n";
-                            my $close_ok = close $log;
-                            if (!$write_ok || !$close_ok) {
+                            my %record = (
+                                event => $input->{event},
+                                anger => int($input->{anger}),
+                                elapsed_ms => int($input->{elapsed_ms}),
+                            );
+                            $record{exhibit} = $input->{exhibit} if defined $input->{exhibit};
+                            my $line = $json->encode(\%record);
+                            if (!open my $log, '>>:raw', "$root/api/data/log.jsonl") {
                                 api_error($client, 500, 'LOG_WRITE_FAILED', 'Could not write play log');
                             } else {
-                                json_response($client, 200, { ok => JSON::PP::true });
+                                my $write_ok = print {$log} $line, "\n";
+                                my $close_ok = close $log;
+                                if (!$write_ok || !$close_ok) {
+                                    api_error($client, 500, 'LOG_WRITE_FAILED', 'Could not write play log');
+                                } else {
+                                    json_response($client, 200, { ok => JSON::PP::true });
+                                }
                             }
                         }
                     }

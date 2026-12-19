@@ -1,6 +1,6 @@
 // 内装のテクスチャ（手続き生成）。Canvas に描く。木の部分は、Poly Haven の写真の木目（woodTextures.ts）が届いたら描き直す。
 // 参考にした内装：クラシックなホテルのラウンジ（濃いマホガニーの板張りに金の縁取り、金の額縁の飾りパネル、
-// 暗い木と金の格天井、部屋いっぱいの深紅のカーペット）。
+// 暗い木と金の格天井、中央の通路の深紅の絨毯）。
 // 乱数は固定の種から作る（Math.random を使わない）。毎回同じ模様になる。
 import * as THREE from 'three'
 import { whenWoodImage } from './woodTextures'
@@ -198,61 +198,6 @@ export function createCofferTexture(): THREE.CanvasTexture {
     texture.needsUpdate = true
   })
   return texture
-}
-
-// ---- 部屋いっぱいのカーペット ----------------------------------------------------------
-
-/** 床のカーペットの柄の1単位 m */
-export const FLOOR_CARPET_TILE = 0.8
-
-/** 深紅の地に、金と濃紺の小さなメダリオンを互い違いに並べた柄。毛足のむらを細かく足す */
-export function createFloorCarpetTexture(): THREE.CanvasTexture {
-  const size = 512
-  const [c, ctx] = canvas(size, size)
-  const rand = seeded(59)
-  ctx.fillStyle = '#5c0a12'
-  ctx.fillRect(0, 0, size, size)
-  const motif = (cx: number, cy: number, r: number) => {
-    // 外側の八角の花
-    ctx.fillStyle = 'rgba(30, 2, 6, 0.4)'
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2
-      ctx.beginPath()
-      ctx.ellipse(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55, r * 0.42, r * 0.18, a, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.fillStyle = 'rgba(150, 100, 40, 0.5)'
-    ctx.beginPath()
-    ctx.arc(cx, cy, r * 0.3, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = 'rgba(30, 30, 60, 0.7)'
-    ctx.beginPath()
-    ctx.arc(cx, cy, r * 0.15, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  const h = size / 2
-  for (const [x, y] of [
-    [0, 0],
-    [size, 0],
-    [0, size],
-    [size, size],
-  ]) motif(x, y, 90)
-  motif(h, h, 90)
-  // 間をつなぐ細い蔓
-  ctx.strokeStyle = 'rgba(170, 110, 40, 0.4)'
-  ctx.lineWidth = 3
-  for (const [x, y] of [
-    [h, 0],
-    [0, h],
-    [size, h],
-    [h, size],
-  ]) {
-    ctx.beginPath()
-    ctx.arc(x, y, 40, 0, Math.PI * 2)
-    ctx.stroke()
-  }
-  grain(ctx, size, size, 24, rand)
-  return toTexture(c)
 }
 
 // ---- 光のにじみ ---------------------------------------------------------------------

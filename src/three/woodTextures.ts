@@ -1,7 +1,9 @@
-// 木目・石の材質（Poly Haven の CC0 素材。src/three/assets/README.md）。
+// 木目・布の材質（Poly Haven の CC0 素材。src/three/assets/README.md）。
 // - table：基本の木目（Wood Table 001、1.5m 四方、縦にまっすぐな木目）
 // - panel：壁の板張り（Dark Paneled Wood、1.4m 四方、四角い鏡板が 7 列 × 6 段）
 // - cherry：漆塗りの桜材（Lacquered Cherry Wood、1m 四方、横の木目）。シャンデリアの付け根
+// - jacquard：深紅のジャカード織り（Quatrefoil Jacquard Fabric、0.28m 四方）。床のカーペット。
+//   色はほぼ無地で、四つ葉の模様は凹凸とつやの画像に入っている（光の当たる所で織りが浮かぶ）
 // 画像は種類ごとに1回だけ読み込み、使う場所ごとに貼る大きさや向きを変えたテクスチャを作る。
 // 読み込みは非同期。届くまでは材質の地の色で描かれ、届いた時点で木目が付く。
 // 細長い部品（梁・手すりなど）は applyWoodUV で、木目が部品の長さの向きに走るよう UV を付け直してから使う。
@@ -15,16 +17,20 @@ import tableRough from './assets/wood/wood_table_001_rough_1k.jpg?url'
 import cherryDiff from './assets/wood/lacquered_cherry_wood_diff_1k.jpg?url'
 import cherryNormal from './assets/wood/lacquered_cherry_wood_nor_gl_1k.jpg?url'
 import cherryRough from './assets/wood/lacquered_cherry_wood_rough_1k.jpg?url'
+import jacquardDiff from './assets/fabric/quatrefoil_jacquard_fabric_diff_1k.jpg?url'
+import jacquardNormal from './assets/fabric/quatrefoil_jacquard_fabric_nor_gl_1k.jpg?url'
+import jacquardRough from './assets/fabric/quatrefoil_jacquard_fabric_rough_1k.jpg?url'
 
-export type WoodKind = 'table' | 'panel' | 'cherry'
+export type WoodKind = 'table' | 'panel' | 'cherry' | 'jacquard'
 
 /** テクスチャ1枚が表す実寸 m */
-export const WOOD_TILE: Readonly<Record<WoodKind, number>> = { table: 1.5, panel: 1.4, cherry: 1.0 }
+export const WOOD_TILE: Readonly<Record<WoodKind, number>> = { table: 1.5, panel: 1.4, cherry: 1.0, jacquard: 0.28 }
 
 const URLS: Readonly<Record<WoodKind, { map: string; normal: string; rough: string }>> = {
   table: { map: tableDiff, normal: tableNormal, rough: tableRough },
   panel: { map: panelDiff, normal: panelNormal, rough: panelRough },
   cherry: { map: cherryDiff, normal: cherryNormal, rough: cherryRough },
+  jacquard: { map: jacquardDiff, normal: jacquardNormal, rough: jacquardRough },
 }
 
 export interface WoodOptions {
@@ -41,6 +47,8 @@ export interface WoodOptions {
   readonly roughness?: number
   /** 模様をずらす量（テクスチャ1枚を 1 として）。既定 0 */
   readonly offset?: readonly [number, number]
+  /** 布の毛足の光沢（見る角度で縁が光る）の色。指定すると MeshPhysicalMaterial になる */
+  readonly sheen?: THREE.ColorRepresentation
 }
 
 // ---- 画像の読み込み（同じ URL は1回だけ） ----
@@ -117,12 +125,21 @@ export function createWoodMaterial(options: WoodOptions): THREE.MeshStandardMate
     }
   }
   const scale = options.normalScale ?? 1
-  return new THREE.MeshStandardMaterial({
+  const params: THREE.MeshStandardMaterialParameters = {
     ...maps,
     color: options.tint ?? 0xffffff,
     normalScale: new THREE.Vector2(scale, scale),
     roughness: options.roughness ?? 1,
-  })
+  }
+  if (options.sheen !== undefined) {
+    return new THREE.MeshPhysicalMaterial({
+      ...params,
+      sheen: 1,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color(options.sheen),
+    })
+  }
+  return new THREE.MeshStandardMaterial(params)
 }
 
 export function disposeWoodMaterial(material: THREE.MeshStandardMaterial): void {

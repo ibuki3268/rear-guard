@@ -14,8 +14,6 @@ import {
   COFFER_TILE,
   createCarpetTexture,
   createCofferTexture,
-  createFloorCarpetTexture,
-  FLOOR_CARPET_TILE,
 } from './textures'
 
 export const ROOM = { width: 16, depth: 11, height: 5 } as const
@@ -78,6 +76,9 @@ export const WINDOWS: readonly WindowOpening[] = WINDOW_Z.map((centerZ) => ({
   rectH: WINDOW_SIZE.rectH,
 }))
 
+/** 床のジャカード織りの拡大率。素材の 0.28m を約 1m にして、四つ葉がカーペットの柄に見える大きさにする */
+const FLOOR_FABRIC_SCALE = 3.5
+
 /** 扉（奥壁の中央）の寸法 */
 const DOOR = { width: 1.9, rectH: 2.4, frame: 0.18 } as const
 
@@ -117,24 +118,12 @@ export function createRoom(): Room {
       roughness: 0.2,
     })
 
-  const floorTexture = createFloorCarpetTexture()
-  floorTexture.repeat.set(ROOM.width / FLOOR_CARPET_TILE, ROOM.depth / FLOOR_CARPET_TILE)
   const carpetTexture = createCarpetTexture()
   const cofferTexture = createCofferTexture()
   cofferTexture.repeat.set(ROOM.width / COFFER_TILE, ROOM.depth / COFFER_TILE)
 
   const mat = {
     ceiling: new THREE.MeshStandardMaterial({ map: cofferTexture, bumpMap: cofferTexture, bumpScale: 2, roughness: 0.6 }),
-    // 部屋いっぱいのカーペット（毛足の光沢つき）
-    floor: new THREE.MeshPhysicalMaterial({
-      map: floorTexture,
-      bumpMap: floorTexture,
-      bumpScale: 1,
-      roughness: 0.95,
-      sheen: 0.6,
-      sheenRoughness: 0.5,
-      sheenColor: new THREE.Color(0x902030),
-    }),
     gilt: std(0xb08a3e, 0.32, 0.55),
     // ベルベットのような毛足：見る角度で縁が赤く光る（sheen）。模様の明暗を凹凸にも使う
     carpet: new THREE.MeshPhysicalMaterial({
@@ -160,6 +149,19 @@ export function createRoom(): Room {
     frame: createWoodMaterial({ kind: 'table', repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table], tint: 0xd8a890 }),
     // 梁・巾木・廻り縁・窓の桟・扉の鏡板・天窓の桟など、箱の部品（applyWoodUV で木目の向きを付ける）
     part: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc89078 }),
+    // 部屋いっぱいのカーペット：深紅のジャカード織り（Poly Haven の素材）を FLOOR_FABRIC_SCALE 倍に拡大。
+    // 床の UV は 0〜1 なので、部屋の大きさ ÷ 拡大後の1枚の大きさだけ繰り返す。毛足の光沢つき
+    floor: createWoodMaterial({
+      kind: 'jacquard',
+      repeat: [
+        ROOM.width / (WOOD_TILE.jacquard * FLOOR_FABRIC_SCALE),
+        ROOM.depth / (WOOD_TILE.jacquard * FLOOR_FABRIC_SCALE),
+      ],
+      // 素材の赤は鮮やかなので、深く沈める
+      tint: 0x8a6c6c,
+      normalScale: 2.2,
+      sheen: 0x6a1824,
+    }),
     // 天井の梁はやや暗く
     beam: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc08870 }),
   }
@@ -187,7 +189,7 @@ export function createRoom(): Room {
 
   // ---- 床・天井・絨毯 ------------------------------------------------------
 
-  const floor = mesh(group, new THREE.PlaneGeometry(ROOM.width, ROOM.depth), mat.floor, 0, 0, 0)
+  const floor = mesh(group, new THREE.PlaneGeometry(ROOM.width, ROOM.depth), wood.floor, 0, 0, 0)
   floor.rotation.x = -Math.PI / 2
 
   const ceiling = mesh(group, new THREE.PlaneGeometry(ROOM.width, ROOM.depth), mat.ceiling, 0, H, 0)
@@ -384,7 +386,6 @@ export function createRoom(): Room {
       for (const g of geometries) g.dispose()
       for (const m of Object.values(mat)) m.dispose()
       for (const m of Object.values(wood)) disposeWoodMaterial(m)
-      floorTexture.dispose()
       cofferTexture.dispose()
       carpetTexture.dispose()
     },

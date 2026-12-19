@@ -280,9 +280,8 @@ function createPool(rng: Rng, map: THREE.Texture, max: number, glow: boolean): P
         velocity[j + 1] = dir.y * speed
         velocity[j + 2] = dir.z * speed + front.z * layer.front
 
+        // 色の数値は表示の色空間（sRGB）。setHex が描画用（リニア）に直すので、ここで重ねて直さない
         color.setHex(pick(layer.colors))
-        // 色の数値は表示の色空間（sRGB）で書いてあるので、描画用（リニア）に直す
-        color.convertSRGBToLinear()
         const c = i * 4
         base[c] = color.r
         base[c + 1] = color.g

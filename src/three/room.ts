@@ -3,6 +3,8 @@
 // 色と粗さは仮。手続きテクスチャ（B3）とマテリアルパレット（B4）で差し替える。
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import type { ExhibitId } from '../contracts'
+import { createLighting, type SpotPlacement } from './lighting'
 
 export const ROOM = { width: 16, depth: 11, height: 5 } as const
 
@@ -17,6 +19,34 @@ export const PILLARS: readonly (readonly [number, number])[] = [
   [-4.6, 1.6],
   [4.6, 1.6],
 ]
+
+/** 右壁のアーチ窓の中心（ワールド z）。水槽をこの間に置いて窓光を受けさせる */
+export const WINDOW_Z: readonly number[] = [-3.4, 2.4]
+/** アーチ窓の寸法（幅・長方形部分の高さ・下端の高さ） */
+export const WINDOW_SIZE = { width: 1.4, rectH: 1.8, sillY: 1.2 } as const
+
+/**
+ * 展示物の置き場所（design.md §3）。position は床の上の立ち位置、focus はスポットを当てる高さの点。
+ * スポットライトはここを照らす。展示物を動かすときは、ここも合わせて変える
+ */
+export const EXHIBIT_LAYOUT: Readonly<
+  Record<ExhibitId, { position: readonly [number, number, number]; focus: readonly [number, number, number] }>
+> = {
+  vase: { position: [-3.5, 0, -4.4], focus: [-3.5, 0.9, -4.4] },
+  dino: { position: [3.5, 0, -4.4], focus: [3.5, 1.1, -4.4] },
+  statue: { position: [0, 0, 0.8], focus: [0, 1.1, 0.8] },
+  painting: { position: [-7.2, 0, -0.6], focus: [-7.2, 1.7, -0.6] },
+  aquarium: { position: [7.0, 0, -0.5], focus: [7.0, 1.0, -0.5] },
+}
+
+/** スポットライトの取り付け位置。展示物の真上より少し手前（客側）から当てて、正面を明るくする */
+const SPOT_FROM: Readonly<Record<ExhibitId, readonly [number, number, number]>> = {
+  vase: [-3.2, 4.75, -2.9],
+  dino: [3.2, 4.75, -2.9],
+  statue: [0, 4.75, 2.0],
+  painting: [-5.6, 4.75, -0.6],
+  aquarium: [5.4, 4.75, -0.5],
+}
 
 export interface Room {
   readonly object: THREE.Group
@@ -112,13 +142,13 @@ export function createRoom(): Room {
   // ---- アーチ窓（右壁）。水槽を窓の間に置いて窓光を受けさせる ------------------
 
   // 右壁のローカル x はワールドの +z 方向
-  for (const worldZ of [-3.4, 2.4]) archWindow(walls.right, worldZ)
+  for (const worldZ of WINDOW_Z) archWindow(walls.right, worldZ)
 
   function archWindow(parent: THREE.Object3D, cx: number): void {
-    const w = 1.4
-    const rectH = 1.8
+    const w = WINDOW_SIZE.width
+    const rectH = WINDOW_SIZE.rectH
     const g = new THREE.Group()
-    g.position.set(cx, 1.2, 0)
+    g.position.set(cx, WINDOW_SIZE.sillY, 0)
     parent.add(g)
 
     mesh(g, new THREE.ShapeGeometry(archShape(w, rectH), 32), mat.windowGlass, 0, 0, 0.015)
@@ -213,23 +243,32 @@ export function createRoom(): Room {
     for (const k of [-1, 0, 1]) mesh(group, barZ, mat.woodDark, (k * w) / 4, H - 0.04, cz)
   }
 
-  // ---- 仮の照明（B6 で台座スポット・光の筋・接地影に差し替える） ---------------------
-  // 暗くならないことを最優先に、全体を明るめに当てる
+  // ---- 照明（lighting.ts）。明暗と、窓の光の筋・展示物のスポット ---------------------
 
-  group.add(new THREE.HemisphereLight(0xfff3e0, 0x6b5442, 1.6))
-  const windowLight = new THREE.DirectionalLight(0xfff0d8, 1.8)
-  windowLight.position.set(12, 7, -0.5)
-  group.add(windowLight, windowLight.target)
-  const skyLight = new THREE.DirectionalLight(0xe8f0ff, 0.8)
-  skyLight.position.set(0, 10, -0.5)
-  group.add(skyLight, skyLight.target)
+  const spots: SpotPlacement[] = (Object.keys(EXHIBIT_LAYOUT) as ExhibitId[]).map((id) => ({
+    from: SPOT_FROM[id],
+    target: EXHIBIT_LAYOUT[id].focus,
+  }))
+  const lighting = createLighting({
+    windows: WINDOW_Z.map((centerZ) => ({
+      planeX: HW - 0.02,
+      centerZ,
+      sillY: WINDOW_SIZE.sillY,
+      width: WINDOW_SIZE.width,
+      rectH: WINDOW_SIZE.rectH,
+    })),
+    spots,
+  })
+  group.add(lighting.object)
 
   return {
     object: group,
     occluders,
     dispose() {
+      lighting.dispose()
       const geometries = new Set<THREE.BufferGeometry>()
       group.traverse((o) => {
+        if (o.parent === lighting.object || o === lighting.object) return
         if (o instanceof THREE.Mesh) geometries.add(o.geometry)
       })
       for (const g of geometries) g.dispose()

@@ -2,12 +2,15 @@
 // ブラウザはユーザー操作の前に音を出させない。そのため AudioContext は
 // クリックの処理中（unlock）に初めて作る。
 import type { ExhibitId, Rng } from '../contracts'
+import type { AudioOutput } from './ambient'
 
 export interface Sound {
   /** ユーザー操作の処理中に呼ぶ。初回は AudioContext を作り、止まっていれば再開する */
   unlock(): void
   /** 触った音。count（通算回数）が増えるほど、少し強く高くなる */
   playTouch(id: ExhibitId, count: number): void
+  /** 環境音などをつなぐ出力先。まだ unlock されていなければ null */
+  output(): AudioOutput | null
   dispose(): void
 }
 
@@ -128,6 +131,11 @@ export function createSound({ rng }: { rng: Rng }): Sound {
         voices = Math.max(0, voices - 1)
         for (const node of [osc, body, hit, band, hitGain]) node.disconnect()
       }
+    },
+
+    output() {
+      if (!ctx || !master || ctx.state === 'closed') return null
+      return { ctx, destination: master }
     },
 
     dispose() {

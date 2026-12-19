@@ -40,7 +40,7 @@ const SHAKE_AMPLITUDE = 0.05
 export function createCameraRig(
   camera: THREE.PerspectiveCamera,
   config: Readonly<Config>,
-  rng: Rng,
+  shakeRng: Rng,
 ): CameraRig {
   const look = config.look
   let mode: Mode = 'play'
@@ -136,8 +136,8 @@ export function createCameraRig(
 
       if (shakeAmount > 1e-3) {
         const s = shakeAmount * SHAKE_AMPLITUDE
-        camera.position.x += (rng.next() * 2 - 1) * s
-        camera.position.y += (rng.next() * 2 - 1) * s
+        camera.position.x += (shakeRng.next() * 2 - 1) * s
+        camera.position.y += (shakeRng.next() * 2 - 1) * s
         shakeAmount *= Math.exp(-dt * 6)
       }
     },

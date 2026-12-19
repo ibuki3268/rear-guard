@@ -6,8 +6,9 @@
 //   描画ループの中で effects.update(dt, elapsed)
 import * as THREE from 'three'
 import type { ExhibitId, GameEventBus, Rng } from '../contracts'
+import { type Ambient, createAmbient } from './ambient'
 import { createSound } from './audio'
-import { createBurst, createDust, createSoftDotTexture } from './particles'
+import { createBeamMotes, createBurst, createDust, createSoftDotTexture } from './particles'
 
 export interface EffectsOptions {
   /** 粒子を足す先（通常は scene） */
@@ -18,6 +19,8 @@ export interface EffectsOptions {
   locate?: (id: ExhibitId) => THREE.Vector3 | null
   /** false なら粒子を出さない（重いとき用）。音は鳴る。既定は true */
   particles?: boolean
+  /** false なら環境音（空調・時計・足音）を出さない。既定は true */
+  ambient?: boolean
 }
 
 export interface Effects {
@@ -25,6 +28,8 @@ export interface Effects {
   update(dt: number, elapsed: number): void
   /** 粒子のオン・オフ。重いときに切る */
   setParticlesEnabled(enabled: boolean): void
+  /** 環境音のオン・オフ */
+  setAmbientEnabled(enabled: boolean): void
   dispose(): void
 }
 
@@ -52,18 +57,26 @@ function forkRng(rng: Rng): Rng {
 export function createEffects(options: EffectsOptions): Effects {
   const { parent, events, locate } = options
   const rng = forkRng(options.rng)
+  // 環境音は作る時刻（最初に触った時）も、乱数を使う回数（鳴らす予約の数）も実時間で変わる。
+  // 粒子や触った音の乱数の並びを乱さないよう、ここで決まった時点で専用の乱数を分けておく
+  const ambientRng = forkRng(rng)
   let particlesOn = options.particles ?? true
+  let ambientOn = options.ambient ?? true
   let disposed = false
+  /** 環境音。ブラウザは操作前に音を出させないので、最初に触って音が解禁されてから作る */
+  let ambient: Ambient | null = null
 
   const dotTexture = createSoftDotTexture()
   const dust = createDust(rng, dotTexture)
   const burst = createBurst(rng, dotTexture)
+  const motes = createBeamMotes(rng, dotTexture)
   const sound = createSound({ rng })
-  parent.add(dust.object, burst.object)
+  parent.add(dust.object, motes.object, burst.object)
   applyParticlesVisible()
 
   function applyParticlesVisible(): void {
     dust.object.visible = particlesOn
+    motes.object.visible = particlesOn
     burst.object.visible = particlesOn
   }
 
@@ -89,18 +102,41 @@ export function createEffects(options: EffectsOptions): Effects {
   })
 
   // 描画ループを止めないよう、update のエラーは握って1回だけ出す
-  let updateFailed = false
+  let particlesFailed = false
+  let ambientFailed = false
+
+  function updateAmbient(): void {
+    if (!ambient) {
+      const out = sound.output()
+      if (!out) return
+      // 作った直後はじわっと大きくなる（ambient.ts の FADE_IN_SEC）
+      ambient = createAmbient(out, ambientRng)
+    }
+    ambient.update()
+  }
 
   return {
     update(dt, elapsed) {
-      if (disposed || !particlesOn) return
-      try {
-        dust.update(dt, elapsed)
-        burst.update(dt)
-      } catch (error) {
-        if (!updateFailed) {
-          updateFailed = true
-          console.error('[effects] update failed', error)
+      if (disposed) return
+      if (particlesOn) {
+        try {
+          dust.update(dt, elapsed)
+          motes.update(dt, elapsed)
+          burst.update(dt, elapsed)
+        } catch (error) {
+          if (!particlesFailed) {
+            particlesFailed = true
+            console.error('[effects] particles update failed', error)
+          }
+        }
+      }
+      if (ambientOn && !ambientFailed) {
+        try {
+          updateAmbient()
+        } catch (error) {
+          // 環境音が壊れても、触った音と粒子は続ける
+          ambientFailed = true
+          console.error('[effects] ambient failed', error)
         }
       }
     },
@@ -110,14 +146,22 @@ export function createEffects(options: EffectsOptions): Effects {
       applyParticlesVisible()
     },
 
+    setAmbientEnabled(enabled) {
+      ambientOn = enabled
+      safely('ambient', () => ambient?.setEnabled(enabled))
+    },
+
     dispose() {
       if (disposed) return
       disposed = true
       offTouched()
-      parent.remove(dust.object, burst.object)
+      parent.remove(dust.object, motes.object, burst.object)
       dust.dispose()
+      motes.dispose()
       burst.dispose()
       dotTexture.dispose()
+      ambient?.dispose()
+      ambient = null
       sound.dispose()
     },
   }

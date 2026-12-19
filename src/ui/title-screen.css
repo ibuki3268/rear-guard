@@ -55,16 +55,30 @@
   flex-direction: column;
   margin: 0;
   color: #f1e8d4;
-  font: 500 clamp(42px, 9vw, 68px)/0.95 Georgia, 'Times New Roman', serif;
-  letter-spacing: 0.12em;
+  font: 500 clamp(28px, 7vw, 44px)/0.95 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.08em;
   text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
 }
 
-.title-card h1 span {
-  margin-top: 8px;
-  color: #c9a45c;
-  font-size: 0.68em;
-  letter-spacing: 0.32em;
+.title-card h1 .title-stamp {
+  align-self: center;
+  margin: 0 0 14px;
+  padding: 2px 6px 2px 10px;
+  border: 2px solid #d4503f;
+  color: #e8604d;
+  font-family: sans-serif;
+  font-size: 0.6em;
+  letter-spacing: 0.2em;
+  line-height: 1.2;
+  text-shadow: none;
+  transform: rotate(-5deg);
+}
+
+.title-card h1 .title-name {
+  margin-top: 0;
+  color: #f1e8d4;
+  font-size: 1em;
+  letter-spacing: inherit;
 }
 
 .title-rule {
@@ -84,10 +98,10 @@
 
 .title-start {
   display: flex;
-  min-width: 220px;
+  min-width: 100px;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 8px;
   margin-top: 36px;
   padding: 13px 22px;
   border: 1px solid #c9a45c;

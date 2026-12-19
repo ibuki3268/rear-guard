@@ -2,6 +2,11 @@
 // 画面の手前に水滴を重ねる。水滴は後ろの3D画面をぼかして明るくするので、レンズに付いた水のように見える。
 // 最初は霧で全体が白くかすみ、大きい水滴はゆっくり垂れて、やがて乾いて消える。
 //
+// 軽くするため、後ろをぼかすのは画面全体の「ぼかしの膜」3枚（水滴・しぶき・大きなかたまり）だけにする。
+// 膜には水滴の形の型（mask-image）を毎フレーム作り、水滴のある所だけぼかしが見えるようにする。
+// 水滴1個ずつに backdrop-filter を付けると、1個ごとに毎フレーム後ろの画面を読み直すので、160個ほどで目に見えて重くなる。
+// 水滴1個ずつの要素は、光り方（ハイライト・ふちの光）の絵だけを描く。動きは CSS のアニメーションのまま。
+//
 // くしゃみは触ってすぐではなく、息を吸い込んだあとに出る（exhibits/marbleBust.ts の INHALE / SHATTER_INHALE）。
 // くしゃみの瞬間を知らせるイベントは無いので、像と同じ決まりで時刻を計算して合わせる。
 //   - 吸い込み中にもう一度触っても、くしゃみは早まらない（同じくしゃみのまま）
@@ -10,7 +15,7 @@
 //     像は画面の1コマごとに時間を進めるので、実時間で「いつ元に戻ったか」を計算するとずれる。
 //     ずれて、砕けたままの像を触ったのに濡れることがないよう、時刻では判断しない
 // 呼び込みの実演はイベントを出さないので、ここでは濡れない。
-import { type CSSProperties, useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import type { GameEventBus } from '../contracts'
 import './lens-splash.css'
 
@@ -140,6 +145,140 @@ function dropStyle(d: Drop, delay: number): DropStyle {
   }
 }
 
+// ---- ぼかしの膜の型（lens-splash.css の動きと同じ計算） --------------------------------
+
+/** 3次ベジェの緩急（CSS の cubic-bezier と同じ）。x（時間の割合）から y（進み）を出す */
+function cubicBezier(x1: number, y1: number, x2: number, y2: number): (x: number) => number {
+  const bx = (t: number) => 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3
+  const by = (t: number) => 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3
+  return (x) => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    // 二分法で t を探す（20回で十分な細かさ）
+    let lo = 0
+    let hi = 1
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2
+      if (bx(mid) < x) lo = mid
+      else hi = mid
+    }
+    return by((lo + hi) / 2)
+  }
+}
+
+/** lens-splash.css の緩急と同じ */
+const EASE_HIT = cubicBezier(0.2, 1.6, 0.4, 1)
+const EASE_SLIDE = cubicBezier(0.5, 0, 0.9, 0.6)
+const EASE_IN = cubicBezier(0.42, 0, 1, 1)
+/** 水滴が当たってふくらむ時間 ms（.ls-bead の ls-hit と揃える） */
+const HIT_MS = 160
+/** 垂れたとき縦に伸びる倍率（ls-slide と揃える） */
+const SLIDE_STRETCH = 0.25
+
+/** 膜の種類ごとの、型のふちのぼかし（楕円の半径に対する割合：ここまで濃い → ここで消える） */
+const MASK_EDGE = {
+  drops: [92, 100],
+  specks: [92, 100],
+  blobs: [49, 99],
+} as const
+
+type Layer = keyof typeof MASK_EDGE
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+
+/** 1つの水滴の、今の型（楕円）。見えなければ null */
+function dropMask(d: Drop, delay: number, t: number, w: number, h: number, edge: readonly [number, number]): string | null {
+  const hitAt = delay + d.hit
+  if (t < hitAt) return null
+  const holdAt = hitAt + d.hold
+  const scale = EASE_HIT(clamp01((t - hitAt) / HIT_MS))
+  let opacity: number
+  let slidePx = 0
+  let stretch = 1
+  if (d.slide > 0) {
+    const p = EASE_SLIDE(clamp01((t - holdAt) / (d.dry * SLIDE_DRY_SCALE)))
+    slidePx = (d.slide / 100) * h * p
+    stretch = 1 + SLIDE_STRETCH * p
+    opacity = 1 - EASE_IN(clamp01((t - holdAt - d.dry * 0.4) / d.dry))
+  } else {
+    opacity = 1 - EASE_IN(clamp01((t - holdAt) / d.dry))
+  }
+  if (opacity <= 0.002 || scale <= 0.002) return null
+  const bw = d.size * d.squash * scale
+  const bh = (d.size / d.squash) * scale * stretch
+  const cx = (d.x / 100) * w
+  const cy = (d.y / 100) * h + slidePx
+  const a = opacity.toFixed(3)
+  // 楕円の型を、水滴の箱の大きさ・位置に1つ置く
+  return (
+    `radial-gradient(closest-side, rgba(0,0,0,${a}) ${edge[0]}%, transparent ${edge[1]}%) ` +
+    `${(cx - bw / 2).toFixed(1)}px ${(cy - bh / 2).toFixed(1)}px / ${bw.toFixed(1)}px ${bh.toFixed(1)}px no-repeat`
+  )
+}
+
+/** 膜ごとの型（mask の値）。水滴が1つも見えなければ空 */
+function layerMask(splashes: readonly Splash[], starts: ReadonlyMap<number, number>, now: number, layer: Layer): string {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const parts: string[] = []
+  for (const s of splashes) {
+    const start = starts.get(s.seq)
+    if (start === undefined) continue
+    const t = now - start
+    for (const d of s[layer]) {
+      const m = dropMask(d, s.delay, t, w, h, MASK_EDGE[layer])
+      if (m) parts.push(m)
+    }
+  }
+  return parts.join(', ')
+}
+
+/** ぼかしの膜3枚。見えている間だけ、毎フレーム型を作り直す */
+function Refraction({ splashes }: { splashes: readonly Splash[] }) {
+  const refs = useRef<Record<Layer, HTMLDivElement | null>>({ drops: null, specks: null, blobs: null })
+  /** 濡れごとの始まり（画面に出た時刻）。CSS のアニメーションも出た時に始まる */
+  const starts = useRef(new Map<number, number>())
+
+  useEffect(() => {
+    if (splashes.length === 0) {
+      starts.current.clear()
+      for (const el of Object.values(refs.current)) if (el) el.style.maskImage = 'none'
+      return
+    }
+    let frame = 0
+    const tick = (now: number) => {
+      for (const s of splashes) if (!starts.current.has(s.seq)) starts.current.set(s.seq, now)
+      for (const seq of [...starts.current.keys()]) if (!splashes.some((s) => s.seq === seq)) starts.current.delete(seq)
+      for (const layer of Object.keys(MASK_EDGE) as Layer[]) {
+        const el = refs.current[layer]
+        if (!el) continue
+        const mask = layerMask(splashes, starts.current, now, layer)
+        // 型が空のときは膜ごと消す（何もぼかさない）
+        el.style.display = mask ? '' : 'none'
+        if (mask) el.style.mask = mask
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [splashes])
+
+  return (
+    <>
+      {(Object.keys(MASK_EDGE) as Layer[]).map((layer) => (
+        <div
+          key={layer}
+          ref={(el) => {
+            refs.current[layer] = el
+          }}
+          className={`ls-refract ls-refract-${layer}`}
+          style={{ display: 'none' }}
+        />
+      ))}
+    </>
+  )
+}
+
 export function LensSplash({ bus }: { bus: GameEventBus }) {
   const [splashes, setSplashes] = useState<Splash[]>([])
 
@@ -194,9 +333,13 @@ export function LensSplash({ bus }: { bus: GameEventBus }) {
 
   return (
     <div className="ls-wrap" aria-hidden="true">
+      {/* 霧 → ぼかしの膜 → 水滴の光り方 の順に重ねる（水滴のぼかしに霧も映る） */}
+      {splashes.map((s) => (
+        <div key={`m${s.seq}`} className="ls-mist" style={{ '--hit': `${s.delay}ms` } as DropStyle} />
+      ))}
+      <Refraction splashes={splashes} />
       {splashes.map((s) => (
         <div key={s.seq} className="ls-splash">
-          <div className="ls-mist" style={{ '--hit': `${s.delay}ms` } as DropStyle} />
           {s.blobs.map((d, i) => (
             <div key={`b${i}`} className="ls-drop ls-blob" style={dropStyle(d, s.delay)}>
               <div className="ls-bead" />

@@ -9,7 +9,7 @@ import { createChandelier } from './chandelier'
 import { createInterior, type WallOpening } from './interior'
 import { createLamps } from './lamps'
 import { createLighting, type SpotPlacement, type WindowOpening } from './lighting'
-import { applyWoodUV, createWoodMaterial, disposeWoodMaterial, WOOD_TILE } from './woodTextures'
+import { applyWoodUV, createWoodMaterial, disposeWoodMaterial, TEDDY_TILE_HEIGHT, WOOD_TILE } from './woodTextures'
 import {
   COFFER_TILE,
   createCarpetTexture,
@@ -76,8 +76,8 @@ export const WINDOWS: readonly WindowOpening[] = WINDOW_Z.map((centerZ) => ({
   rectH: WINDOW_SIZE.rectH,
 }))
 
-/** 床のジャカード織りの拡大率。素材の 0.28m を約 1m にして、四つ葉がカーペットの柄に見える大きさにする */
-const FLOOR_FABRIC_SCALE = 3.5
+/** 床の起毛の拡大率。素材（0.56m × 0.47m）を少し大きくして、離れても毛足のもこもこが見えるようにする */
+const FLOOR_FABRIC_SCALE = 2.6
 
 /** 扉（奥壁の中央）の寸法 */
 const DOOR = { width: 1.9, rectH: 2.4, frame: 0.18 } as const
@@ -149,18 +149,19 @@ export function createRoom(): Room {
     frame: createWoodMaterial({ kind: 'table', repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table], tint: 0xd8a890 }),
     // 梁・巾木・廻り縁・窓の桟・扉の鏡板・天窓の桟など、箱の部品（applyWoodUV で木目の向きを付ける）
     part: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc89078 }),
-    // 部屋いっぱいのカーペット：深紅のジャカード織り（Poly Haven の素材）を FLOOR_FABRIC_SCALE 倍に拡大。
-    // 床の UV は 0〜1 なので、部屋の大きさ ÷ 拡大後の1枚の大きさだけ繰り返す。毛足の光沢つき
+    // 部屋いっぱいのカーペット：起毛のボア生地（Poly Haven の素材）を深い赤に染める。
+    // 床の UV は 0〜1 なので、部屋の大きさ ÷ 拡大後の1枚の大きさだけ繰り返す。
+    // 毛足の光沢はふんわり広く（sheenRoughness 大）、つやは無し
     floor: createWoodMaterial({
-      kind: 'jacquard',
+      kind: 'teddy',
       repeat: [
-        ROOM.width / (WOOD_TILE.jacquard * FLOOR_FABRIC_SCALE),
-        ROOM.depth / (WOOD_TILE.jacquard * FLOOR_FABRIC_SCALE),
+        ROOM.width / (WOOD_TILE.teddy * FLOOR_FABRIC_SCALE),
+        ROOM.depth / (TEDDY_TILE_HEIGHT * FLOOR_FABRIC_SCALE),
       ],
-      // 素材の赤は鮮やかなので、深く沈める
-      tint: 0x8a6c6c,
-      normalScale: 2.2,
-      sheen: 0x6a1824,
+      tint: 0x7a0c16,
+      normalScale: 3,
+      sheen: 0x5a1820,
+      sheenRoughness: 0.9,
     }),
     // 天井の梁はやや暗く
     beam: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc08870 }),

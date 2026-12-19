@@ -15,7 +15,7 @@ import type {
 import { createEffects } from './effects'
 import { createEventBus } from './events'
 import { createDinoExhibit } from './exhibits/dino'
-import { wrapLegacy } from './exhibits/legacy'
+import { wrapLegacy, type WrappedLegacyExhibit } from './exhibits/legacy'
 import { createMarbleBustExhibit } from './exhibits/marbleBust'
 import { createPaintingExhibit } from './exhibits/picture'
 import { createTankExhibit } from './exhibits/tank'
@@ -196,9 +196,17 @@ window.addEventListener('keydown', (event) => {
 const failed = new Set<ExhibitId>()
 const failedDemo = new Set<ExhibitId>()
 const start = clock.now()
-const demoIntervalMs = 5_000
+/** 呼び込みの実演：1点が反応を見せる時間。過ぎたら触る前の状態へ戻す */
+const demoReactMs = 5_000
+/** 触っていない状態を見せる時間（各展示物について） */
+const demoIdleMs = 30_000
+/** 実演の間隔。1周（間隔×展示物の数）から反応時間を引いた残りが demoIdleMs になるようにする */
+const demoIntervalMs = (demoReactMs + demoIdleMs) / exhibits.length
 let nextDemoAt = start + demoIntervalMs
 let demoIndex = 0
+/** 直前に実演した旧形式の展示物と、触る前の状態へ戻す時刻 */
+let lastDemo: WrappedLegacyExhibit | undefined
+let demoResetAt = Infinity
 let last = start
 renderer.setAnimationLoop(() => {
   const now = clock.now()
@@ -208,10 +216,18 @@ renderer.setAnimationLoop(() => {
   input.update()
   game.update(now, input.lastActivityAt)
   if (attractStarted && game.mode === 'attract') {
+    if (now >= demoResetAt) {
+      lastDemo?.reset()
+      lastDemo = undefined
+      demoResetAt = Infinity
+    }
     if (now >= nextDemoAt) {
       const demo = exhibits[demoIndex]
       demoIndex = (demoIndex + 1) % exhibits.length
       nextDemoAt = now + demoIntervalMs
+      lastDemo?.reset()
+      lastDemo = legacyExhibits.find((e) => e === demo)
+      demoResetAt = now + demoReactMs
       // Demo reactions bypass game/events so they cannot trigger sounds or progress.
       try {
         demo.touch(1)

@@ -1478,11 +1478,11 @@ export function createPaintingExhibit(options: PaintingOptions = {}): PaintingEx
       shockMat.opacity = 0;
     }
 
-    // 額縁のがたつき
+    // 額縁のがたつき（rand() を消費しない決定論的な揺れ）
     if (shakeIntensity > 0.001) {
       frameShakeGroup.position.set(
-        (rand() - 0.5) * shakeIntensity,
-        (rand() - 0.5) * shakeIntensity,
+        Math.sin(elapsed * 97.3) * shakeIntensity * 0.5,
+        Math.cos(elapsed * 113.7) * shakeIntensity * 0.5,
         0
       );
       shakeIntensity *= Math.pow(0.015, dt);
@@ -1490,6 +1490,7 @@ export function createPaintingExhibit(options: PaintingOptions = {}): PaintingEx
       frameShakeGroup.position.set(0, 0, 0);
       shakeIntensity = 0;
     }
+  
   };
 
   const dispose = () => {

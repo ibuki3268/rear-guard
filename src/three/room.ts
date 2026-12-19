@@ -4,6 +4,7 @@
 // 暗い木と金の格天井、部屋いっぱいの深紅のカーペット、壁の燭台とテーブルランプ（壁の飾りは interior.ts、ランプは lamps.ts）。
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { ExhibitId } from '../contracts'
 import { createChandelier } from './chandelier'
 import { createInterior, type WallOpening } from './interior'
@@ -80,6 +81,15 @@ const FLOOR_FABRIC_SCALE = 2.6
 
 /** 中央の通路の絨毯の大きさ m */
 const RUNNER = { width: 2.8, length: 8.7 } as const
+/**
+ * 絨毯のふちの金色の帯（ふちからの距離・幅 m）。太い帯の内側に細い線。
+ * 絨毯の面からわずかに盛り上げて重ねる
+ */
+const RUNNER_BANDS: readonly { inset: number; width: number }[] = [
+  { inset: 0.1, width: 0.16 },
+  { inset: 0.34, width: 0.035 },
+]
+const RUNNER_BAND_RAISE = 0.004
 
 /** 扉（奥壁の中央）の寸法 */
 const DOOR = { width: 1.9, rectH: 2.4, frame: 0.18 } as const
@@ -164,6 +174,17 @@ export function createRoom(): Room {
       sheen: 0xfff0dc,
       sheenRoughness: 0.9,
     }),
+    // 絨毯のふちの帯：同じ起毛の生地を金色に染め、金糸のような光沢を足す（UV は applyWoodUV で実寸から）
+    runnerBand: createWoodMaterial({
+      kind: 'teddyNatural',
+      repeat: [1, 1],
+      // 明るいとオレンジに見えるので、くすんだ古金色に
+      tint: 0x9a7a48,
+      normalScale: 1.5,
+      roughness: 0.75,
+      sheen: 0xc8a868,
+      sheenRoughness: 0.6,
+    }),
     // 天井の梁はやや暗く
     beam: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc08870 }),
   }
@@ -200,6 +221,37 @@ export function createRoom(): Room {
   // 中央の通路の絨毯（ベージュの起毛）
   const carpet = mesh(group, new THREE.BoxGeometry(RUNNER.width, 0.02, RUNNER.length), wood.runner, 0, 0.01, 0.6)
   carpet.name = 'carpet'
+
+  // 絨毯のふちの金色の帯：各帯を四辺の細長い箱にして、全部を1つの形にまとめる
+  {
+    const top = 0.02
+    const h = top + RUNNER_BAND_RAISE
+    const tile = WOOD_TILE.teddyNatural * FLOOR_FABRIC_SCALE
+    const parts: THREE.BufferGeometry[] = []
+    const strip = (w: number, d: number, x: number, z: number, grain: 'x' | 'z') => {
+      const g = new THREE.BoxGeometry(w, h, d)
+      g.translate(x, h / 2, z)
+      parts.push(applyWoodUV(g, grain, tile))
+    }
+    const hw = RUNNER.width / 2
+    const hl = RUNNER.length / 2
+    for (const { inset, width } of RUNNER_BANDS) {
+      const outerW = RUNNER.width - inset * 2
+      const outerL = RUNNER.length - inset * 2
+      const c = width / 2
+      // 長い辺（前後に走る）と短い辺（左右に走る）
+      strip(width, outerL, -hw + inset + c, 0, 'z')
+      strip(width, outerL, hw - inset - c, 0, 'z')
+      strip(outerW - width * 2, width, 0, -hl + inset + c, 'x')
+      strip(outerW - width * 2, width, 0, hl - inset - c, 'x')
+    }
+    const merged = mergeGeometries(parts)
+    for (const p of parts) p.dispose()
+    if (merged) {
+      const bands = mesh(group, merged, wood.runnerBand, 0, 0, 0.6)
+      bands.name = 'carpet-bands'
+    }
+  }
 
   // ---- 壁 -------------------------------------------------------------------
   // 壁ごとにローカル座標を持つ。原点は壁の中央下端、ローカル +z が部屋の内側、+y が上

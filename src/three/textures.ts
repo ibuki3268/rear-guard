@@ -1,6 +1,6 @@
 // 内装のテクスチャ（手続き生成）。Canvas に描く。木の部分は、Poly Haven の写真の木目（woodTextures.ts）が届いたら描き直す。
 // 参考にした内装：クラシックなホテルのラウンジ（濃いマホガニーの板張りに金の縁取り、金の額縁の飾りパネル、
-// 暗い木と金の格天井、中央の通路の深紅の絨毯）。
+// 暗い木と金の格天井）。
 // 乱数は固定の種から作る（Math.random を使わない）。毎回同じ模様になる。
 import * as THREE from 'three'
 import { whenWoodImage } from './woodTextures'
@@ -212,125 +212,6 @@ export function createGlowTexture(): THREE.CanvasTexture {
   g.addColorStop(1, 'rgba(255, 255, 255, 0)')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, size, size)
-  const texture = toTexture(c)
-  texture.wrapS = THREE.ClampToEdgeWrapping
-  texture.wrapT = THREE.ClampToEdgeWrapping
-  return texture
-}
-
-// ---- 深紅のカーペット --------------------------------------------------------------
-
-/**
- * カーペット1枚分の絵（縁取りまで含む）。地は深紅にうっすら唐草風の模様、
- * 内側に金のジグザグの帯、外周に暗い縁。毛足のむらを細かく足す。
- * 縦横比はカーペットに合わせる（幅:長さ ≒ 2.8:8.7）
- */
-export function createCarpetTexture(): THREE.CanvasTexture {
-  const w = 640
-  const h = 2080
-  const [c, ctx] = canvas(w, h)
-  const rand = seeded(71)
-
-  // 地
-  ctx.fillStyle = '#6e0f18'
-  ctx.fillRect(0, 0, w, h)
-
-  // 地の模様：ひし形の格子と、中に小さな花
-  const cell = 80
-  for (let y = 0; y < h + cell; y += cell) {
-    for (let x = 0; x < w + cell; x += cell) {
-      const ox = (Math.floor(y / cell) % 2) * (cell / 2)
-      const cx = x + ox
-      ctx.strokeStyle = 'rgba(150, 30, 40, 0.35)'
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(cx, y - cell / 2)
-      ctx.lineTo(cx + cell / 2, y)
-      ctx.lineTo(cx, y + cell / 2)
-      ctx.lineTo(cx - cell / 2, y)
-      ctx.closePath()
-      ctx.stroke()
-      ctx.fillStyle = 'rgba(40, 4, 8, 0.35)'
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2
-        ctx.beginPath()
-        ctx.ellipse(cx + Math.cos(a) * 8, y + Math.sin(a) * 8, 7, 4, a, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-  }
-
-  // 縁取り：外周の暗い帯 → 金の帯（ジグザグ） → 細い金線
-  const outer = 34
-  const band = 46
-  ctx.fillStyle = '#2e0508'
-  ctx.fillRect(0, 0, w, outer)
-  ctx.fillRect(0, h - outer, w, outer)
-  ctx.fillRect(0, 0, outer, h)
-  ctx.fillRect(w - outer, 0, outer, h)
-
-  ctx.fillStyle = '#8a6528'
-  const b0 = outer
-  ctx.fillRect(b0, b0, w - b0 * 2, band)
-  ctx.fillRect(b0, h - b0 - band, w - b0 * 2, band)
-  ctx.fillRect(b0, b0, band, h - b0 * 2)
-  ctx.fillRect(w - b0 - band, b0, band, h - b0 * 2)
-
-  // 金の帯の中のジグザグ（暗い赤で描く）
-  ctx.strokeStyle = '#4a0a10'
-  ctx.lineWidth = 5
-  const zig = (x0: number, y0: number, x1: number, y1: number) => {
-    const len = Math.hypot(x1 - x0, y1 - y0)
-    const steps = Math.floor(len / 22)
-    const ux = (x1 - x0) / len
-    const uy = (y1 - y0) / len
-    ctx.beginPath()
-    for (let i = 0; i <= steps; i++) {
-      const s = i * 22
-      const off = (i % 2 === 0 ? -1 : 1) * (band * 0.28)
-      const px = x0 + ux * s - uy * off
-      const py = y0 + uy * s + ux * off
-      if (i === 0) ctx.moveTo(px, py)
-      else ctx.lineTo(px, py)
-    }
-    ctx.stroke()
-  }
-  const m = b0 + band / 2
-  zig(m, m, w - m, m)
-  zig(m, h - m, w - m, h - m)
-  zig(m, m, m, h - m)
-  zig(w - m, m, w - m, h - m)
-
-  // 内側の細い金線
-  ctx.strokeStyle = '#a88034'
-  ctx.lineWidth = 3
-  const inner = b0 + band + 14
-  ctx.strokeRect(inner, inner, w - inner * 2, h - inner * 2)
-
-  // 中央のメダリオン（長い通路の目印）
-  for (const cy of [h * 0.25, h * 0.5, h * 0.75]) {
-    ctx.strokeStyle = 'rgba(168, 128, 52, 0.75)'
-    ctx.lineWidth = 4
-    ctx.beginPath()
-    ctx.ellipse(w / 2, cy, 120, 160, 0, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.fillStyle = 'rgba(120, 20, 30, 0.6)'
-    ctx.beginPath()
-    ctx.ellipse(w / 2, cy, 110, 150, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(168, 128, 52, 0.55)'
-    ctx.lineWidth = 2
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2
-      ctx.beginPath()
-      ctx.moveTo(w / 2, cy)
-      ctx.lineTo(w / 2 + Math.cos(a) * 95, cy + Math.sin(a) * 130)
-      ctx.stroke()
-    }
-  }
-
-  // 毛足のむら：細かい明暗を強めに
-  grain(ctx, w, h, 22, rand)
   const texture = toTexture(c)
   texture.wrapS = THREE.ClampToEdgeWrapping
   texture.wrapT = THREE.ClampToEdgeWrapping

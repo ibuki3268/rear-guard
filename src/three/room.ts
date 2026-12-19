@@ -12,7 +12,6 @@ import { createLighting, type SpotPlacement, type WindowOpening } from './lighti
 import { applyWoodUV, createWoodMaterial, disposeWoodMaterial, TEDDY_TILE_HEIGHT, WOOD_TILE } from './woodTextures'
 import {
   COFFER_TILE,
-  createCarpetTexture,
   createCofferTexture,
 } from './textures'
 
@@ -79,6 +78,9 @@ export const WINDOWS: readonly WindowOpening[] = WINDOW_Z.map((centerZ) => ({
 /** 床の起毛の拡大率。素材（0.56m × 0.47m）を少し大きくして、離れても毛足のもこもこが見えるようにする */
 const FLOOR_FABRIC_SCALE = 2.6
 
+/** 中央の通路の絨毯の大きさ m */
+const RUNNER = { width: 2.8, length: 8.7 } as const
+
 /** 扉（奥壁の中央）の寸法 */
 const DOOR = { width: 1.9, rectH: 2.4, frame: 0.18 } as const
 
@@ -118,23 +120,12 @@ export function createRoom(): Room {
       roughness: 0.2,
     })
 
-  const carpetTexture = createCarpetTexture()
   const cofferTexture = createCofferTexture()
   cofferTexture.repeat.set(ROOM.width / COFFER_TILE, ROOM.depth / COFFER_TILE)
 
   const mat = {
     ceiling: new THREE.MeshStandardMaterial({ map: cofferTexture, bumpMap: cofferTexture, bumpScale: 2, roughness: 0.6 }),
     gilt: std(0xb08a3e, 0.32, 0.55),
-    // ベルベットのような毛足：見る角度で縁が赤く光る（sheen）。模様の明暗を凹凸にも使う
-    carpet: new THREE.MeshPhysicalMaterial({
-      map: carpetTexture,
-      bumpMap: carpetTexture,
-      bumpScale: 1.2,
-      roughness: 0.95,
-      sheen: 1,
-      sheenRoughness: 0.45,
-      sheenColor: new THREE.Color(0xd04050),
-    }),
     brass: std(0xb08a3e, 0.35, 0.6),
     windowGlass: glow(0xdfeaff, 1.4),
     skylightGlass: glow(0xeef4ff, 1.6),
@@ -161,6 +152,16 @@ export function createRoom(): Room {
       tint: 0x7a0c16,
       normalScale: 3,
       sheen: 0x5a1820,
+      sheenRoughness: 0.9,
+    }),
+    // 中央の通路の絨毯：ベージュの起毛のボア生地（Poly Haven の素材）を素材の色のまま。
+    // 粒の大きさは床と同じ倍率。箱の上の面の UV は 0〜1 なので、絨毯の大きさ ÷ 拡大後の1枚の大きさだけ繰り返す
+    runner: createWoodMaterial({
+      kind: 'teddyNatural',
+      repeat: [RUNNER.width / (WOOD_TILE.teddyNatural * FLOOR_FABRIC_SCALE), RUNNER.length / (WOOD_TILE.teddyNatural * FLOOR_FABRIC_SCALE)],
+      tint: 0xb8aca0,
+      normalScale: 2,
+      sheen: 0xfff0dc,
       sheenRoughness: 0.9,
     }),
     // 天井の梁はやや暗く
@@ -196,8 +197,8 @@ export function createRoom(): Room {
   const ceiling = mesh(group, new THREE.PlaneGeometry(ROOM.width, ROOM.depth), mat.ceiling, 0, H, 0)
   ceiling.rotation.x = Math.PI / 2
 
-  // 中央の絨毯。縁取りと中央のメダリオンまでテクスチャに描いてある
-  const carpet = mesh(group, new THREE.BoxGeometry(2.8, 0.02, 8.7), mat.carpet, 0, 0.01, 0.6)
+  // 中央の通路の絨毯（ベージュの起毛）
+  const carpet = mesh(group, new THREE.BoxGeometry(RUNNER.width, 0.02, RUNNER.length), wood.runner, 0, 0.01, 0.6)
   carpet.name = 'carpet'
 
   // ---- 壁 -------------------------------------------------------------------
@@ -388,7 +389,6 @@ export function createRoom(): Room {
       for (const m of Object.values(mat)) m.dispose()
       for (const m of Object.values(wood)) disposeWoodMaterial(m)
       cofferTexture.dispose()
-      carpetTexture.dispose()
     },
   }
 }

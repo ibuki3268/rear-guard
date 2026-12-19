@@ -4,6 +4,7 @@
 // - cherry：漆塗りの桜材（Lacquered Cherry Wood、1m 四方、横の木目）。シャンデリアの付け根
 // - teddy：起毛のボア生地（Curly Teddy Checkered、0.56m × 0.47m）。床のカーペット。
 //   元の色はチェック柄なので使わず、起毛の陰影（AO）の画像を色に使って、tint で赤く染める
+// - teddyNatural：ベージュの起毛のボア生地（Curly Teddy Natural、0.34m 四方）。中央の通路の絨毯。素材の色のまま
 // 画像は種類ごとに1回だけ読み込み、使う場所ごとに貼る大きさや向きを変えたテクスチャを作る。
 // 読み込みは非同期。届くまでは材質の地の色で描かれ、届いた時点で木目が付く。
 // 細長い部品（梁・手すりなど）は applyWoodUV で、木目が部品の長さの向きに走るよう UV を付け直してから使う。
@@ -20,11 +21,20 @@ import cherryRough from './assets/wood/lacquered_cherry_wood_rough_1k.jpg?url'
 import teddyAo from './assets/fabric/curly_teddy_checkered_ao_1k.jpg?url'
 import teddyNormal from './assets/fabric/curly_teddy_checkered_nor_gl_1k.jpg?url'
 import teddyRough from './assets/fabric/curly_teddy_checkered_rough_1k.jpg?url'
+import naturalDiff from './assets/fabric/curly_teddy_natural_diff_1k.jpg?url'
+import naturalNormal from './assets/fabric/curly_teddy_natural_nor_gl_1k.jpg?url'
+import naturalRough from './assets/fabric/curly_teddy_natural_rough_1k.jpg?url'
 
-export type WoodKind = 'table' | 'panel' | 'cherry' | 'teddy'
+export type WoodKind = 'table' | 'panel' | 'cherry' | 'teddy' | 'teddyNatural'
 
 /** テクスチャ1枚が表す実寸 m（横。teddy だけ縦横が違い、縦は TEDDY_TILE_HEIGHT） */
-export const WOOD_TILE: Readonly<Record<WoodKind, number>> = { table: 1.5, panel: 1.4, cherry: 1.0, teddy: 0.56 }
+export const WOOD_TILE: Readonly<Record<WoodKind, number>> = {
+  table: 1.5,
+  panel: 1.4,
+  cherry: 1.0,
+  teddy: 0.56,
+  teddyNatural: 0.34,
+}
 export const TEDDY_TILE_HEIGHT = 0.47
 
 const URLS: Readonly<Record<WoodKind, { map: string; normal: string; rough: string }>> = {
@@ -32,6 +42,7 @@ const URLS: Readonly<Record<WoodKind, { map: string; normal: string; rough: stri
   panel: { map: panelDiff, normal: panelNormal, rough: panelRough },
   cherry: { map: cherryDiff, normal: cherryNormal, rough: cherryRough },
   teddy: { map: teddyAo, normal: teddyNormal, rough: teddyRough },
+  teddyNatural: { map: naturalDiff, normal: naturalNormal, rough: naturalRough },
 }
 
 export interface WoodOptions {

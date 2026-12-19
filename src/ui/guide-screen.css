@@ -1,0 +1,62 @@
+.guide-screen {
+  overflow-y: auto;
+}
+
+.guide-card {
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  gap: 18px;
+  padding: clamp(28px, 5vw, 44px) clamp(24px, 6vw, 40px);
+}
+
+.guide-card .title-kicker,
+.guide-card .title-rule {
+  margin: 0;
+}
+
+.guide-card .guide-heading {
+  margin: 0;
+  font-size: clamp(26px, 5vw, 36px);
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+}
+
+.guide-lead {
+  max-width: 34em;
+  color: rgba(241, 232, 212, 0.9);
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  font-size: clamp(15px, 2.8vw, 18px);
+  line-height: 1.9;
+  letter-spacing: 0.06em;
+  white-space: pre-line;
+}
+
+.guide-rules {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+  margin: 0;
+  padding: 18px 0 0;
+  border-top: 1px solid rgba(201, 164, 92, 0.35);
+  color: rgba(241, 232, 212, 0.78);
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  line-height: 1.7;
+  list-style: none;
+  text-align: left;
+}
+
+.guide-rules li {
+  position: relative;
+  padding-left: 1.25em;
+}
+
+.guide-rules li::before {
+  position: absolute;
+  left: 0;
+  color: #c9a45c;
+  content: '・';
+}
+
+.guide-card .title-start {
+  margin-top: 0;
+}

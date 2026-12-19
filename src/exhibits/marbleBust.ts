@@ -753,6 +753,8 @@ export function createMarbleBustExhibit(
         shatterPending = count >= SHATTER_AT
         inhaleDur = shatterPending ? SHATTER_INHALE : INHALE
       }
+      // 吸い込み中に6回目が来ても、このくしゃみで砕ける
+      shatterPending ||= count >= SHATTER_AT
     },
 
     update(dt, elapsed) {

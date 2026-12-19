@@ -56,7 +56,9 @@ const SPOT_PENUMBRA = 0.6
 /** 光の筋の濃さ */
 const SHAFT_INTENSITY = 0.24
 /** 床の日だまりの明るさ */
-const PATCH_COLOR = new THREE.Color(0xffc88a).multiplyScalar(0.07)
+const PATCH_COLOR = new THREE.Color(0xffc88a).multiplyScalar(0.11)
+/** 日だまりのふちのぼかし幅（窓の上での長さ m。床では日差しが斜めなぶん長く伸びる） */
+const PATCH_SOFTNESS = 0.22
 /** スポットの光の円錐の濃さ */
 const CONE_INTENSITY = 0.07
 
@@ -87,15 +89,7 @@ export function createLighting(options: {
 
   // ---- 窓からの光の筋と日だまり ----
   const shaftMaterial = createGlowMaterial(new THREE.Color(SUN_COLOR), SHAFT_INTENSITY, 1.6)
-  const patchMaterial = new THREE.MeshBasicMaterial({
-    color: PATCH_COLOR,
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-  })
+  const patchMaterials: THREE.Material[] = []
 
   for (const opening of options.windows) {
     const outline = windowOutline(opening)
@@ -108,12 +102,18 @@ export function createLighting(options: {
     geometries.push(shaft.geometry)
     group.add(shaft)
 
-    // 日だまり：着地点をつないだ形を床に貼る。ShapeGeometry は XY 平面なので寝かせる
-    const shape = new THREE.Shape(landing.map((p) => new THREE.Vector2(p.x, -p.z)))
-    const patch = new THREE.Mesh(new THREE.ShapeGeometry(shape), patchMaterial)
+    // 日だまり：着地点を囲む床の四角に、ふちをぼかした窓の形を描く
+    const patchMaterial = createPatchMaterial(opening, sunDir)
+    patchMaterials.push(patchMaterial)
+    const box = new THREE.Box2()
+    for (const p of landing) box.expandByPoint(new THREE.Vector2(p.x, p.z))
+    box.expandByScalar(1.2)
+    const size = box.getSize(new THREE.Vector2())
+    const center = box.getCenter(new THREE.Vector2())
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(size.x, size.y), patchMaterial)
     patch.name = 'sun-patch'
     patch.rotation.x = -Math.PI / 2
-    patch.position.y = 0.002
+    patch.position.set(center.x, 0.002, center.y)
     patch.renderOrder = 1
     geometries.push(patch.geometry)
     group.add(patch)
@@ -149,10 +149,68 @@ export function createLighting(options: {
     dispose() {
       for (const g of geometries) g.dispose()
       shaftMaterial.dispose()
-      patchMaterial.dispose()
+      for (const m of patchMaterials) m.dispose()
       coneMaterial.dispose()
     },
   }
+}
+
+// ---- 日だまりの材質 ------------------------------------------------------------------
+
+/**
+ * 床の各点から日差しを逆にたどって窓の面に戻り、窓の形（長方形＋半円）までの距離でぼかす。
+ * 窓の内側ほど明るく、ふちの前後 PATCH_SOFTNESS でなめらかに消える
+ */
+function createPatchMaterial(opening: WindowOpening, sunDir: THREE.Vector3): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: PATCH_COLOR.clone() },
+      uSun: { value: sunDir.clone() },
+      uPlaneX: { value: opening.planeX },
+      uCenterZ: { value: opening.centerZ },
+      uSillY: { value: opening.sillY },
+      uHalfW: { value: opening.width / 2 },
+      uRectH: { value: opening.rectH },
+      uSoft: { value: PATCH_SOFTNESS },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vWorld = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform vec3 uSun;
+      uniform float uPlaneX, uCenterZ, uSillY, uHalfW, uRectH, uSoft;
+      varying vec3 vWorld;
+      void main() {
+        // 窓の面まで日差しを逆にたどる
+        float t = (uPlaneX - vWorld.x) / -uSun.x;
+        vec3 q = vWorld - uSun * t;
+        float across = q.z - uCenterZ;
+        float up = q.y - uSillY;
+        // 窓の形までの距離（内側が負）
+        float d;
+        if (up <= uRectH) {
+          d = max(abs(across) - uHalfW, -up);
+        } else {
+          d = length(vec2(across, up - uRectH)) - uHalfW;
+        }
+        float a = 1.0 - smoothstep(-uSoft, uSoft, d);
+        if (a <= 0.0) discard;
+        gl_FragColor = vec4(uColor * a, 1.0);
+      }
+    `,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  })
 }
 
 // ---- 形 ------------------------------------------------------------------------

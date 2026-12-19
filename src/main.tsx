@@ -143,7 +143,7 @@ function focusPoint(exhibit: Exhibit): THREE.Vector3 {
   return new THREE.Box3().setFromObject(exhibit.object).getCenter(new THREE.Vector3())
 }
 
-// 触った音・埃・粉。exhibit:touched を聞いて動く
+// 触った音・埃・粒子。exhibit:touched を聞いて動く。粒はカメラが寄る点から出す（恐竜は頭）
 const effects = createEffects({
   parent: scene,
   events,
@@ -151,7 +151,7 @@ const effects = createEffects({
   particles: true,
   locate: (id) => {
     const e = exhibits.find((x) => x.id === id)
-    return e ? new THREE.Box3().setFromObject(e.object).getCenter(new THREE.Vector3()) : null
+    return e ? focusPoint(e) : null
   },
 })
 

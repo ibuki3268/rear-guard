@@ -376,9 +376,6 @@ function coveGeometry(length: number, ceilingY: number): THREE.BufferGeometry {
   return g
 }
 
-/**
- * スワッグ（窓上の飾り布）。幅 width、上端が原点、下へ垂れる。2つの弧の形にたるみ、横向きのひだが入る
- */
 /** 0〜1 の UV を、布の実寸（幅・高さ m）÷ サテンの1枚の大きさに引き伸ばす */
 function fabricUV(g: THREE.BufferGeometry, width: number, height: number): THREE.BufferGeometry {
   const uv = g.getAttribute('uv')
@@ -387,6 +384,10 @@ function fabricUV(g: THREE.BufferGeometry, width: number, height: number): THREE
   }
   return g
 }
+
+/**
+ * スワッグ（窓上の飾り布）。幅 width、上端が原点、下へ垂れる。2つの弧の形にたるみ、横向きのひだが入る
+ */
 function swagGeometry(width: number, height: number, sag: number): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(width, 1, 48, 12)
   const pos = g.getAttribute('position')

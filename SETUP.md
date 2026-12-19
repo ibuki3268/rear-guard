@@ -130,14 +130,14 @@ npm run dev
 ```
 
 - フロントのコードを直すと即反映される
-- `/api` へのリクエストは Vite が :3000 の Perl へプロキシする。vite.config.ts に次を足す：
+- `/api/v1` へのリクエストは Vite が :3000 の Perl へプロキシする（`/api` 全体にすると、同梱用に import している `api/data/*.json` まで Perl へ送られて画面が止まる）。vite.config.ts に次を足す：
 
 ```ts
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { '/api': 'http://127.0.0.1:3000' },
+    proxy: { '/api/v1': 'http://127.0.0.1:3000' },
   },
 });
 ```

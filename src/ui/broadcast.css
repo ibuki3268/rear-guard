@@ -1,4 +1,4 @@
-/* 館内放送の字幕。怒り段階（data-anger 0〜3）で荒れていく */
+/* 館内放送の字幕。アール・デコの真ちゅうのプレート。怒り段階（data-anger 0〜3）で荒れていく */
 
 .bc-wrap {
   position: absolute;
@@ -11,66 +11,254 @@
 }
 
 .bc {
+  /* 枠の色。怒り段階で差し替える */
+  --brass-hi: #f3dc9a;
+  --brass: #c9a24f;
+  --brass-lo: #7a5a22;
+  --glow: rgba(255, 196, 110, 0);
+  --panel: rgba(18, 12, 8, 0.9);
+  --label: #e6cd8e;
+
+  position: relative;
   max-width: min(80vw, 900px);
-  padding: 12px 32px 16px;
-  background: rgba(20, 15, 10, 0.8);
-  border-top: 2px solid #b08a3e;
-  border-bottom: 1px solid rgba(176, 138, 62, 0.4);
-  color: #f4ead6;
+  min-width: min(60vw, 420px);
+  padding: 14px 46px 18px;
+  /* 内側の黒い漆の板と、外側の真ちゅうの枠（グラデーションの縁） */
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    linear-gradient(135deg, var(--brass-hi), var(--brass) 30%, var(--brass-lo) 55%, var(--brass) 75%, var(--brass-hi))
+      border-box;
+  border: 3px solid transparent;
+  border-radius: 3px;
+  color: #f6ecd6;
   font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
   font-size: clamp(18px, 2.4vw, 30px);
   line-height: 1.5;
   text-align: center;
   text-shadow: 0 2px 6px #000;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  animation: bc-in 0.35s ease-out;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.55),
+    0 0 28px var(--glow),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 5px rgba(201, 162, 79, 0.28);
+  overflow: hidden;
+  animation: bc-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+/* 四隅の角飾り */
+.bc-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 2;
+}
+.bc-corner rect {
+  fill: var(--brass-hi);
+  stroke: none;
+}
+.bc-corner-tl {
+  top: 4px;
+  left: 4px;
+}
+.bc-corner-tr {
+  top: 4px;
+  right: 4px;
+  transform: scaleX(-1);
+}
+.bc-corner-bl {
+  bottom: 4px;
+  left: 4px;
+  transform: scaleY(-1);
+}
+.bc-corner-br {
+  bottom: 4px;
+  right: 4px;
+  transform: scale(-1, -1);
+}
+
+/* 見出し：スピーカー、飾り線、見出し、飾り線 */
+.bc-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 6px;
 }
 
 .bc-label {
-  display: block;
-  margin-bottom: 4px;
   font-size: 0.5em;
-  letter-spacing: 0.3em;
-  color: #c9b48a;
+  letter-spacing: 0.35em;
+  /* 字の間隔の分、右にずれて見えるのを戻す */
+  margin-right: -0.35em;
+  color: var(--label);
+  white-space: nowrap;
 }
 
+.bc-rule {
+  flex: 0 1 70px;
+  height: 7px;
+  background:
+    linear-gradient(var(--brass), var(--brass)) center / 100% 1px no-repeat,
+    linear-gradient(var(--brass-lo), var(--brass-lo)) center 0 / 70% 1px no-repeat,
+    linear-gradient(var(--brass-lo), var(--brass-lo)) center 100% / 70% 1px no-repeat;
+  animation: bc-rule-in 0.6s ease-out 0.1s both;
+}
+
+.bc-speaker {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin-top: -13px;
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bc-speaker-body {
+  fill: var(--brass-lo);
+}
+.bc-wave {
+  animation: bc-wave 1.1s ease-out infinite;
+}
+.bc-wave-2 {
+  animation-delay: 0.25s;
+}
+
+/* 文面。1文字ずつ浮かび上がる（ずらす時間は --d、Broadcast.tsx で決める）。
+   1文字ずつを inline-block にすると、句読点を行頭に置かない改行のルールが効かなくなるので inline のまま */
 .bc-text {
   display: block;
   overflow-wrap: anywhere;
+  line-break: strict;
+}
+.bc-char {
+  opacity: 0;
+  animation: bc-char 0.32s ease-out var(--d, 0ms) forwards;
 }
 
-/* 1：少し苛立つ。縁が熱を帯びる */
+/* 読み上げ用の文面。画面には出さない */
+.bc-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 出たときに一度だけ、真ちゅうの光がプレートを横切る */
+.bc-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgba(255, 236, 190, 0.16) 48%,
+    rgba(255, 246, 220, 0.32) 50%,
+    rgba(255, 236, 190, 0.16) 52%,
+    transparent 65%
+  );
+  transform: translateX(-100%);
+  animation: bc-sheen 1.1s ease-in-out 0.15s forwards;
+  pointer-events: none;
+}
+
+/* ---- 怒り段階 ---------------------------------------------------------------- */
+
+/* 1：少し苛立つ。枠が熱を帯びる */
 .bc[data-anger='1'] {
-  border-top-color: #d9a23a;
+  --brass-hi: #ffd88a;
+  --brass: #dc9a3a;
+  --brass-lo: #864a14;
+  --glow: rgba(255, 150, 60, 0.25);
 }
 
-/* 2：怒っている。赤い縁、太字、一度だけ震える */
+/* 2：怒っている。枠が赤く焼け、ひびが入り、二度震える */
 .bc[data-anger='2'] {
-  border-top: 3px solid #c8402e;
-  border-bottom-color: rgba(200, 64, 46, 0.6);
+  --brass-hi: #ffb07a;
+  --brass: #d0502e;
+  --brass-lo: #6e1a0c;
+  --glow: rgba(255, 80, 40, 0.4);
+  --panel: rgba(34, 10, 6, 0.92);
+  --label: #ff9a78;
   color: #fff0e6;
   font-weight: 700;
   animation:
-    bc-in 0.25s ease-out,
-    bc-shake 0.4s ease-in-out 0.25s 2;
-}
-.bc[data-anger='2'] .bc-label {
-  color: #ff8a70;
+    bc-in 0.3s ease-out,
+    bc-shake 0.4s ease-in-out 0.3s 2,
+    bc-heat 1.4s ease-in-out infinite;
 }
 
-/* 3：激怒。叩きつけるように出て、震え続ける */
+/* 3：激怒。叩きつけるように出て、震え続け、火花が散る */
 .bc[data-anger='3'] {
-  background: rgba(70, 6, 6, 0.88);
-  border: 3px solid #ff4a33;
+  --brass-hi: #ffe27a;
+  --brass: #ff4a26;
+  --brass-lo: #8a0c04;
+  --glow: rgba(255, 60, 20, 0.65);
+  --panel: rgba(64, 6, 4, 0.92);
+  --label: #ffd24a;
   color: #fff;
   font-size: clamp(22px, 3.2vw, 40px);
   font-weight: 900;
+  /* 火花が枠の外まで飛ぶように */
+  overflow: visible;
   animation:
-    bc-slam 0.2s cubic-bezier(0.2, 1.6, 0.4, 1),
-    bc-shake 0.3s linear 0.2s infinite;
+    bc-slam 0.22s cubic-bezier(0.2, 1.6, 0.4, 1),
+    bc-shake 0.3s linear 0.22s infinite,
+    bc-heat 0.7s ease-in-out infinite;
 }
 .bc[data-anger='3'] .bc-label {
-  color: #ffd24a;
+  animation: bc-blink 0.5s steps(2, jump-none) infinite;
+}
+.bc[data-anger='3'] .bc-sheen {
+  display: none;
+}
+
+.bc-cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: rgba(255, 190, 140, 0.55);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 200;
+  stroke-dashoffset: 200;
+  animation: bc-crack 0.35s ease-out 0.25s forwards;
+  pointer-events: none;
+}
+.bc[data-anger='3'] .bc-cracks {
+  stroke: rgba(255, 220, 120, 0.8);
+  stroke-width: 2;
+  animation-delay: 0.1s;
+}
+
+/* 火花：番号で決めた位置（--x）から、上か下（--top）へ飛ぶ */
+.bc-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bc-spark {
+  position: absolute;
+  left: var(--x);
+  top: calc(var(--top) * 100%);
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: #ffe9a0;
+  box-shadow:
+    0 0 6px 2px rgba(255, 170, 60, 0.9),
+    0 0 14px 4px rgba(255, 80, 20, 0.5);
+  opacity: 0;
+  animation: bc-spark 0.9s ease-out var(--delay) infinite;
 }
 
 /* 消えるとき。怒り段階のアニメーションより後に書いて上書きする */
@@ -78,10 +266,12 @@
   animation: bc-out 0.4s ease-in forwards;
 }
 
+/* ---- 動き ----------------------------------------------------------------------- */
+
 @keyframes bc-in {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(14px) scaleX(0.92);
   }
   to {
     opacity: 1;
@@ -96,6 +286,47 @@
   to {
     opacity: 0;
     transform: translateY(6px);
+  }
+}
+
+@keyframes bc-rule-in {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes bc-char {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    text-shadow: 0 0 12px rgba(255, 214, 140, 0.9);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+@keyframes bc-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes bc-wave {
+  0% {
+    opacity: 0.2;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.2;
   }
 }
 
@@ -123,12 +354,59 @@
   }
 }
 
-/* 動きを減らす設定の人には、揺れと出入りの動きを出さない */
+/* 枠の熱のゆらぎ（光のにじみを強めたり弱めたり） */
+@keyframes bc-heat {
+  50% {
+    filter: brightness(1.18) saturate(1.15);
+  }
+}
+
+@keyframes bc-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes bc-crack {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bc-spark {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc((var(--top) * 2 - 1) * 46px)) scale(0.3);
+  }
+}
+
+/* 動きを減らす設定の人には、揺れ・出入り・1文字ずつの動きを出さない */
 @media (prefers-reduced-motion: reduce) {
   .bc,
   .bc[data-anger='2'],
   .bc[data-anger='3'],
-  .bc.bc-leaving {
+  .bc.bc-leaving,
+  .bc-rule,
+  .bc-wave,
+  .bc-sheen,
+  .bc-spark,
+  .bc[data-anger='3'] .bc-label {
     animation: none;
+  }
+  .bc-char {
+    animation: none;
+    opacity: 1;
+  }
+  .bc-cracks {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .bc-sheen,
+  .bc-spark {
+    display: none;
   }
 }

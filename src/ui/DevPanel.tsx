@@ -25,7 +25,7 @@ const BURST_COUNT = 8
 
 export function DevPanel({ bus, clock, game }: { bus: GameEventBus; clock: Clock; game: GameFlow }) {
   const touch = (id: ExhibitId) => {
-    game.touch(id)
+    game.touch(id, 'debug')
   }
 
   const send = (level: number, text: string) => {

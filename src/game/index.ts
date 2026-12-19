@@ -19,7 +19,7 @@ export const ALL_EXHIBIT_IDS: readonly ExhibitId[] = [
 export interface GameFlow {
   readonly mode: Mode
   start(): void
-  touch(id: ExhibitId): number
+  touch(id: ExhibitId, source?: 'visitor' | 'debug'): number
   reset(): void
   update(now: number, lastActivityAt: number): void
   dispose(): void
@@ -120,7 +120,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       startPlay()
       bus.emit('mode:changed', { from, to: mode, at: at() })
     },
-    touch(id) {
+    touch(id, source = 'visitor') {
       if (disposed || mode === 'result') return -1
 
       let enteredPlay = false
@@ -146,12 +146,14 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
           }
         })
       }
-      void postLog({
-        event: 'exhibit:touched',
-        exhibit: id,
-        anger,
-        elapsed_ms: Math.max(0, Math.floor(at() - playStartedAt)),
-      }, config.apiTimeoutMs)
+      if (source === 'visitor') {
+        void postLog({
+          event: 'exhibit:touched',
+          exhibit: id,
+          anger,
+          elapsed_ms: Math.max(0, Math.floor(at() - playStartedAt)),
+        }, config.apiTimeoutMs)
+      }
       broadcastFor(id)
 
       if (ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {

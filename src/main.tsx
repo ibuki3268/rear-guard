@@ -177,7 +177,11 @@ window.addEventListener('keydown', (event) => {
 
 // 描画ループ。展示物1点のエラーでループを止めない（同じ展示物のエラーは1回だけ出す）
 const failed = new Set<ExhibitId>()
+const failedDemo = new Set<ExhibitId>()
 const start = clock.now()
+const demoIntervalMs = 5_000
+let nextDemoAt = start + demoIntervalMs
+let demoIndex = 0
 let last = start
 renderer.setAnimationLoop(() => {
   const now = clock.now()
@@ -186,6 +190,24 @@ renderer.setAnimationLoop(() => {
   last = now
   input.update()
   game.update(now, input.lastActivityAt)
+  if (game.mode === 'attract') {
+    if (now >= nextDemoAt) {
+      const demo = exhibits[demoIndex]
+      demoIndex = (demoIndex + 1) % exhibits.length
+      nextDemoAt = now + demoIntervalMs
+      // Demo reactions bypass game/events so they cannot trigger sounds or progress.
+      try {
+        demo.touch(1)
+      } catch (error) {
+        if (!failedDemo.has(demo.id)) {
+          failedDemo.add(demo.id)
+          console.error(`[demo] ${demo.id} touch failed`, error)
+        }
+      }
+    }
+  } else {
+    nextDemoAt = now + demoIntervalMs
+  }
   rig.update(dt, elapsed, input.pointer)
   for (const exhibit of exhibits) {
     try {

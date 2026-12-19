@@ -1,7 +1,7 @@
 // 照明（B6）。明暗をつけて、展示物を主役に見せる。
 // - 部屋全体の光は弱めにして、壁際と隅に暗がりを残す
 // - 右の窓から暖かい日差し。光の筋（半透明の帯）と、床に落ちる窓の形の日だまり
-// - 展示物ごとに天井からスポットライト。うっすら見える光の円錐つき
+// - 展示物ごとに天井から吊ったスポットライト（真ちゅうの器具）。器具の口から、うっすら見える光の円錐が出る
 // 影は使わない（renderer の設定が要り、重いときに最初に削る対象のため）。
 import * as THREE from 'three'
 
@@ -62,6 +62,19 @@ const PATCH_SOFTNESS = 0.22
 /** スポットの光の円錐の濃さ */
 const CONE_INTENSITY = 0.07
 
+// ---- スポットライトの器具（天井から棒で吊った筒） ------------------------------
+
+/** 筒の長さ・口の半径・後ろの半径 m。口（光の出る面）がスポットの位置に来る */
+const FIXTURE_LENGTH = 0.2
+const FIXTURE_FRONT_R = 0.07
+const FIXTURE_BACK_R = 0.055
+/** 吊り棒の太さ、天井の座金の半径と厚み m */
+const ROD_R = 0.012
+const CANOPY_R = 0.06
+const CANOPY_H = 0.025
+/** 口の光る面の色（明るい暖色） */
+const LENS_COLOR = 0xfff1d8
+
 export interface Lighting {
   readonly object: THREE.Group
   dispose(): void
@@ -70,6 +83,8 @@ export interface Lighting {
 export function createLighting(options: {
   windows: readonly WindowOpening[]
   spots: readonly SpotPlacement[]
+  /** 天井の高さ。スポットライトの器具をここから吊る */
+  ceilingY: number
 }): Lighting {
   const group = new THREE.Group()
   group.name = 'lighting'
@@ -122,6 +137,7 @@ export function createLighting(options: {
   // ---- 展示物のスポットライトと光の円錐 ----
   const coneMaterial = createGlowMaterial(new THREE.Color(SPOT_COLOR), CONE_INTENSITY, 2)
   const down = new THREE.Vector3(0, -1, 0)
+  const fixture = createFixtureParts()
 
   for (const { from, target } of options.spots) {
     const fromV = new THREE.Vector3(...from)
@@ -142,12 +158,15 @@ export function createLighting(options: {
     cone.renderOrder = 2
     geometries.push(cone.geometry)
     group.add(cone)
+
+    group.add(placeFixture(fixture, fromV, targetV, options.ceilingY))
   }
 
   return {
     object: group,
     dispose() {
       for (const g of geometries) g.dispose()
+      fixture.dispose()
       shaftMaterial.dispose()
       for (const m of patchMaterials) m.dispose()
       coneMaterial.dispose()
@@ -255,6 +274,67 @@ function shaftGeometry(near: THREE.Vector3[], far: THREE.Vector3[]): THREE.Buffe
   geometry.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1))
   geometry.computeVertexNormals()
   return geometry
+}
+
+/** スポットライトの器具の形と材質。5つの器具で使い回す */
+interface FixtureParts {
+  readonly can: THREE.BufferGeometry
+  readonly lens: THREE.BufferGeometry
+  readonly rod: THREE.BufferGeometry
+  readonly canopy: THREE.BufferGeometry
+  readonly brass: THREE.Material
+  readonly glow: THREE.Material
+  dispose(): void
+}
+
+function createFixtureParts(): FixtureParts {
+  // 筒は +y が口。口の面が原点に来るよう、後ろへずらす
+  const can = new THREE.CylinderGeometry(FIXTURE_FRONT_R, FIXTURE_BACK_R, FIXTURE_LENGTH, 32, 1, false)
+  can.translate(0, -FIXTURE_LENGTH / 2, 0)
+  const lens = new THREE.CircleGeometry(FIXTURE_FRONT_R * 0.85, 32)
+  lens.rotateX(-Math.PI / 2) // 面を +y へ向ける
+  lens.translate(0, 0.002, 0)
+  const rod = new THREE.CylinderGeometry(ROD_R, ROD_R, 1, 12) // 長さは置くときに伸ばす
+  const canopy = new THREE.CylinderGeometry(CANOPY_R, CANOPY_R * 0.8, CANOPY_H, 24)
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb08a3e, metalness: 0.85, roughness: 0.35 })
+  const glow = new THREE.MeshBasicMaterial({ color: LENS_COLOR })
+  return {
+    can,
+    lens,
+    rod,
+    canopy,
+    brass,
+    glow,
+    dispose() {
+      for (const g of [can, lens, rod, canopy]) g.dispose()
+      brass.dispose()
+      glow.dispose()
+    },
+  }
+}
+
+/** from（器具の口）から target へ向けた器具を、天井から棒で吊って置く */
+function placeFixture(parts: FixtureParts, from: THREE.Vector3, target: THREE.Vector3, ceilingY: number): THREE.Group {
+  const group = new THREE.Group()
+  group.name = 'spot-fixture'
+  const dir = target.clone().sub(from).normalize()
+
+  const head = new THREE.Group()
+  head.position.copy(from)
+  head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)
+  head.add(new THREE.Mesh(parts.can, parts.brass), new THREE.Mesh(parts.lens, parts.glow))
+  group.add(head)
+
+  // 棒は筒の真ん中から天井まで（梁の中を通る分は梁に隠れる）
+  const joint = from.clone().addScaledVector(dir, -FIXTURE_LENGTH / 2)
+  const length = Math.max(0.01, ceilingY - joint.y)
+  const rod = new THREE.Mesh(parts.rod, parts.brass)
+  rod.scale.y = length
+  rod.position.set(joint.x, joint.y + length / 2, joint.z)
+  const canopy = new THREE.Mesh(parts.canopy, parts.brass)
+  canopy.position.set(joint.x, ceilingY - CANOPY_H / 2, joint.z)
+  group.add(rod, canopy)
+  return group
 }
 
 /** スポットの光の円錐。頂点（光源）が原点で、-y 方向へ広がる。濃さは根元 1 → 先 0 */

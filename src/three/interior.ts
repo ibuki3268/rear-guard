@@ -59,9 +59,12 @@ const PILASTER_D = 0.07
 const PILASTER_GAP = 2.6
 /** 歯飾りの間隔 */
 const DENTIL_STEP = 0.11
-/** 天井の間接照明の、壁からの広がり */
-const COVE_DEPTH = 1.5
-const COVE_COLOR = new THREE.Color(0xffc27a).multiplyScalar(0.16)
+/** 天井の間接照明の、壁からの広がり m。広いと、梁や柱の間に白いもやの四角が見えるので細くする */
+const COVE_DEPTH = 0.6
+/** 間接照明の色と明るさ（壁ぎわ）。加算なので、強いと暗い天井の上で白っぽい灰色に見える。弱く暖かく */
+const COVE_COLOR = new THREE.Color(0xffa04a).multiplyScalar(0.055)
+/** 壁から内側へ消えていく段数（なめらかに薄れるように分ける） */
+const COVE_STEPS = 6
 /** 壁の燭台：付け柱のこの高さに付ける。光のにじみの大きさと明るさ */
 const SCONCE_Y = 2.35
 const SCONCE_GLOW_SIZE = 1.5
@@ -367,12 +370,27 @@ function coveGeometry(length: number, ceilingY: number): THREE.BufferGeometry {
   const y = ceilingY - 0.006
   const z0 = 0.15
   const z1 = COVE_DEPTH
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-half, y, z0, half, y, z0, half, y, z1, -half, y, z1], 3))
   const c = COVE_COLOR
-  g.setAttribute('color', new THREE.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b, 0, 0, 0, 0, 0, 0], 3))
-  // 下から見える向き
-  g.setIndex([0, 1, 2, 0, 2, 3])
+  const position: number[] = []
+  const color: number[] = []
+  const index: number[] = []
+  for (let k = 0; k <= COVE_STEPS; k++) {
+    const t = k / COVE_STEPS // 0 = 壁ぎわ、1 = 内側のふち
+    const z = z0 + (z1 - z0) * t
+    // 2乗で、壁ぎわから早めに薄れ、内側のふちは目立たずに消える
+    const a = (1 - t) * (1 - t)
+    position.push(-half, y, z, half, y, z)
+    color.push(c.r * a, c.g * a, c.b * a, c.r * a, c.g * a, c.b * a)
+    if (k > 0) {
+      const i = k * 2
+      // 下から見える向き
+      index.push(i - 2, i - 1, i + 1, i - 2, i + 1, i)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
+  g.setIndex(index)
   return g
 }
 

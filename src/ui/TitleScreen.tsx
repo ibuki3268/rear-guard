@@ -23,7 +23,7 @@ export function TitleScreen({ onStart }: { onStart(): void }) {
         <div className="title-rule" aria-hidden="true" />
         <p className="title-caption">触れてはいけない展示室へ。</p>
         <button className="title-start" type="button" onClick={onStart}>
-          呼び込みを始める
+          入館する
           <span aria-hidden="true">→</span>
         </button>
       </section>

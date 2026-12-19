@@ -12,8 +12,8 @@ import type {
   GameEvents,
   Rng,
 } from './contracts'
-import { createEventBus } from './events'
 import { createEffects } from './effects'
+import { createEventBus } from './events'
 import { createCameraRig } from './three/cameraRig'
 import { createPointerInput } from './three/input'
 import { createRoom } from './three/room'
@@ -125,15 +125,15 @@ const exhibits: Exhibit[] = [
 ]
 for (const exhibit of exhibits) scene.add(exhibit.object)
 
+// 触った音・埃・粉。exhibit:touched を聞いて動く
 const effects = createEffects({
   parent: scene,
   events,
   rng,
   particles: true,
-  locate(id) {
-    const exhibit = exhibits.find((candidate) => candidate.id === id)
-    if (!exhibit) return null
-    return exhibit.object.getWorldPosition(new THREE.Vector3())
+  locate: (id) => {
+    const e = exhibits.find((x) => x.id === id)
+    return e ? new THREE.Box3().setFromObject(e.object).getCenter(new THREE.Vector3()) : null
   },
 })
 
@@ -184,7 +184,6 @@ renderer.setAnimationLoop(() => {
   input.update()
   game.update(now, input.lastActivityAt)
   rig.update(dt, elapsed, input.pointer)
-  effects.update(dt, elapsed)
   for (const exhibit of exhibits) {
     try {
       exhibit.update(dt, elapsed)
@@ -195,6 +194,7 @@ renderer.setAnimationLoop(() => {
       }
     }
   }
+  effects.update(dt, elapsed)
   renderer.render(scene, camera)
 })
 

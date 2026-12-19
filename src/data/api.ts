@@ -1,4 +1,6 @@
 import fallbackLines from '../../api/data/lines.json'
+import fallbackSpecimens from '../../api/data/specimen.json'
+import type { Rng } from '../contracts'
 
 export interface Line {
   tag: string
@@ -58,7 +60,7 @@ export async function fetchLines(tag?: string, timeoutMs = 800): Promise<Line[]>
   }
 }
 
-export async function fetchSpecimen(seed: number, timeoutMs = 800): Promise<Specimen> {
+export async function fetchSpecimen(seed: number, rng: Rng, timeoutMs = 800): Promise<Specimen> {
   try {
     return await requestJson<Specimen>(
       `/api/v1/specimen?seed=${encodeURIComponent(String(seed))}`,
@@ -66,13 +68,8 @@ export async function fetchSpecimen(seed: number, timeoutMs = 800): Promise<Spec
     )
   } catch (error) {
     console.warn('[api] specimen fallback', error)
-    return {
-      name: '触りすぎ恐竜',
-      scientificName: 'Continua frictionis',
-      features: '触れられると反応する',
-      diet: '来館者の好奇心',
-      danger: 3,
-    }
+    const index = Math.floor(rng.next() * fallbackSpecimens.length)
+    return fallbackSpecimens[index]
   }
 }
 

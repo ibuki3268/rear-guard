@@ -106,10 +106,12 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
     touch(id) {
       if (disposed || mode === 'result') return -1
 
+      let enteredPlay = false
       if (mode === 'attract') {
-        setMode('attract', 'play')
+        mode = 'play'
         setAnger(0)
         playStartedAt = at()
+        enteredPlay = true
       }
 
       const count = (perExhibit.get(id) ?? 0) + 1
@@ -120,6 +122,14 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       setAnger(clampAnger(Math.floor(total / 3)))
 
       bus.emit('exhibit:touched', { id, count, at: at() })
+      if (enteredPlay) {
+        const transitionAt = at()
+        queueMicrotask(() => {
+          if (mode !== 'attract') {
+            bus.emit('mode:changed', { from: 'attract', to: 'play', at: transitionAt })
+          }
+        })
+      }
       void postLog({
         event: 'exhibit:touched',
         exhibit: id,
@@ -131,7 +141,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       if (ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {
         setMode(mode, 'result')
         const seed = Math.floor(rng.next() * 0x100000000)
-        void fetchSpecimen(seed, config.apiTimeoutMs).then((specimen) => {
+        void fetchSpecimen(seed, rng, config.apiTimeoutMs).then((specimen) => {
           if (disposed || mode !== 'result') return
           const text = trimLine(`本日の展示物は「${specimen.name}」です。`)
           if (text) bus.emit('broadcast', { text, at: at() })

@@ -160,7 +160,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
         setMode(mode, 'result')
         const seed = Math.floor(rng.next() * 0x100000000)
         const resultGeneration = playGeneration
-        void fetchSpecimen(seed, rng, config.apiTimeoutMs).then((specimen) => {
+        void fetchSpecimen(seed, config.apiTimeoutMs).then((specimen) => {
           if (disposed || mode !== 'result' || resultGeneration !== playGeneration) return
           const text = trimLine(`本日の展示物は「${specimen.name}」です。`)
           if (text) bus.emit('broadcast', { text, at: at() })

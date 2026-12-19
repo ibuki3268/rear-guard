@@ -1,6 +1,5 @@
 import fallbackLinesData from '../../api/data/lines.json'
 import fallbackSpecimens from '../../api/data/specimen.json'
-import type { Rng } from '../contracts'
 
 export interface Line {
   tag: string
@@ -64,7 +63,7 @@ export async function fetchLines(tag?: string, timeoutMs = 800): Promise<Line[]>
   }
 }
 
-export async function fetchSpecimen(seed: number, rng: Rng, timeoutMs = 800): Promise<Specimen> {
+export async function fetchSpecimen(seed: number, timeoutMs = 800): Promise<Specimen> {
   try {
     return await requestJson<Specimen>(
       `/api/v1/specimen?seed=${encodeURIComponent(String(seed))}`,
@@ -72,7 +71,7 @@ export async function fetchSpecimen(seed: number, rng: Rng, timeoutMs = 800): Pr
     )
   } catch (error) {
     console.warn('[api] specimen fallback', error)
-    const index = Math.floor(rng.next() * fallbackSpecimens.length)
+    const index = seed % fallbackSpecimens.length
     return fallbackSpecimens[index]
   }
 }

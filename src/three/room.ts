@@ -160,9 +160,6 @@ export function createRoom(): Room {
     frame: createWoodMaterial({ kind: 'table', repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table], tint: 0xd8a890 }),
     // 梁・巾木・廻り縁・窓の桟・扉の鏡板・天窓の桟など、箱の部品（applyWoodUV で木目の向きを付ける）
     part: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc89078 }),
-    // 柱の付け根（四角い台座）：御影石のタイル。タイル1枚（素材では 1/5）が台座の上面 0.78m にちょうど収まる大きさにし、
-    // 半枚ずらして台座の中心をタイルの中心に合わせる（UV は applyWoodUV で実寸 ÷ 3.9m）
-    granite: createWoodMaterial({ kind: 'granite', repeat: [1, 1], offset: [0.1, 0.1], roughness: 0.6, tint: 0xd8d8d8 }),
     // 天井の梁はやや暗く
     beam: createWoodMaterial({ kind: 'table', repeat: [1, 1], tint: 0xc08870 }),
   }
@@ -280,7 +277,7 @@ export function createRoom(): Room {
     const capitalBottom = beamBottom - abacusH - capitalH
     const shaftH = capitalBottom - shaftBottom
     return [
-      [applyWoodUV(rbox(0.78, plinthH, 0.78), 'x', 0.78 * 5), wood.granite, plinthH / 2],
+      [rbox(0.78, plinthH, 0.78), mat.gilt, plinthH / 2],
       [new THREE.CylinderGeometry(0.34, 0.4, baseH, 48), wood.pillar, plinthH + baseH / 2],
       // わずかに上すぼまり（エンタシス風）
       [new THREE.CylinderGeometry(0.27, 0.3, shaftH, 48), wood.pillar, shaftBottom + shaftH / 2],

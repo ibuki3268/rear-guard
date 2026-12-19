@@ -2,7 +2,6 @@
 // - table：基本の木目（Wood Table 001、1.5m 四方、縦にまっすぐな木目）
 // - panel：壁の板張り（Dark Paneled Wood、1.4m 四方、四角い鏡板が 7 列 × 6 段）
 // - cherry：漆塗りの桜材（Lacquered Cherry Wood、1m 四方、横の木目）。シャンデリアの付け根
-// - granite：御影石のタイル（Granite Tile、2.3m 四方、5 × 5 枚）。柱の付け根
 // 画像は種類ごとに1回だけ読み込み、使う場所ごとに貼る大きさや向きを変えたテクスチャを作る。
 // 読み込みは非同期。届くまでは材質の地の色で描かれ、届いた時点で木目が付く。
 // 細長い部品（梁・手すりなど）は applyWoodUV で、木目が部品の長さの向きに走るよう UV を付け直してから使う。
@@ -16,20 +15,16 @@ import tableRough from './assets/wood/wood_table_001_rough_1k.jpg?url'
 import cherryDiff from './assets/wood/lacquered_cherry_wood_diff_1k.jpg?url'
 import cherryNormal from './assets/wood/lacquered_cherry_wood_nor_gl_1k.jpg?url'
 import cherryRough from './assets/wood/lacquered_cherry_wood_rough_1k.jpg?url'
-import graniteDiff from './assets/stone/granite_tile_diff_1k.jpg?url'
-import graniteNormal from './assets/stone/granite_tile_nor_gl_1k.jpg?url'
-import graniteRough from './assets/stone/granite_tile_rough_1k.jpg?url'
 
-export type WoodKind = 'table' | 'panel' | 'cherry' | 'granite'
+export type WoodKind = 'table' | 'panel' | 'cherry'
 
 /** テクスチャ1枚が表す実寸 m */
-export const WOOD_TILE: Readonly<Record<WoodKind, number>> = { table: 1.5, panel: 1.4, cherry: 1.0, granite: 2.3 }
+export const WOOD_TILE: Readonly<Record<WoodKind, number>> = { table: 1.5, panel: 1.4, cherry: 1.0 }
 
 const URLS: Readonly<Record<WoodKind, { map: string; normal: string; rough: string }>> = {
   table: { map: tableDiff, normal: tableNormal, rough: tableRough },
   panel: { map: panelDiff, normal: panelNormal, rough: panelRough },
   cherry: { map: cherryDiff, normal: cherryNormal, rough: cherryRough },
-  granite: { map: graniteDiff, normal: graniteNormal, rough: graniteRough },
 }
 
 export interface WoodOptions {

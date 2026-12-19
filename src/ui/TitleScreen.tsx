@@ -17,7 +17,7 @@ export function TitleScreen({ onStart }: { onStart(): void }) {
         </svg>
         <p className="title-kicker">NO TOUCH. NO EXCEPTIONS.</p>
         <h1 id="title-heading">
-          <span className="title-stamp" aria-hidden="true">絶対</span>
+          <span className="title-stamp">絶対</span>
           <span className="title-name">お触り禁止展</span>
         </h1>
         <div className="title-rule" aria-hidden="true" />

@@ -4,6 +4,7 @@
 // 暗い木と金の格天井、部屋いっぱいの深紅のカーペット、壁の燭台とテーブルランプ（壁の飾りは interior.ts、ランプは lamps.ts）。
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { ExhibitId } from '../contracts'
 import { createChandelier } from './chandelier'
 import { createInterior, type WallOpening } from './interior'
@@ -87,6 +88,13 @@ const RUNNER_GOLD_SHADOW = new THREE.Color(0.3, 0.16, 0.03)
 
 /** 扉（奥壁の中央）の寸法 */
 const DOOR = { width: 1.9, rectH: 2.4, frame: 0.18 } as const
+/**
+ * 扉の上の明かり取りのレンガのアーチ：くさび形のレンガの数（奇数。真ん中が要石）・アーチの厚み・
+ * 要石の飛び出し・目地の幅（角度の割合）
+ */
+const DOOR_ARCH = { bricks: 17, thickness: 0.3, keystoneExtra: 0.12, joint: 0.08 } as const
+/** 明かり取りの桟：同心円の弧（半径の割合）・放射状の桟の角度（度）・太さ m */
+const TRANSOM_BARS = { arcs: [0.24, 0.62], spokes: [30, 60, 90, 120, 150], width: 0.035 } as const
 
 /** シャンデリアの吊り元。扉の手前、奥の柱の列との間の天井（中央は天窓なので避ける） */
 const CHANDELIER_AT = new THREE.Vector3(0, ROOM.height, -3.7)
@@ -134,6 +142,10 @@ export function createRoom(): Room {
     windowGlass: glow(0xdfeaff, 1.4),
     skylightGlass: glow(0xeef4ff, 1.6),
     transom: glow(0xffe2b0, 0.8),
+    transomBar: std(0xe8dfca, 0.55),
+    // レンガの色は1個ずつ（setColorAt）。ここは白にして掛け合わせる
+    brick: std(0xffffff, 0.85),
+    keystone: std(0xe2c9a4, 0.7),
   }
 
   // 木目（Poly Haven の素材、woodTextures.ts）
@@ -275,6 +287,86 @@ export function createRoom(): Room {
     }
     const transom = mesh(g, new THREE.CircleGeometry(w / 2, 32, 0, Math.PI), mat.transom, 0, rectH, 0.02)
     transom.name = 'transom'
+    addTransomDecoration(g, w / 2, rectH)
+  }
+
+  /**
+   * 明かり取りの飾り（参考写真：レンガのアーチの扇窓）。
+   * - 桟：中心の小さな半円・同心円の弧・放射状の桟・下の横桟（クリーム色。まとめて1つの形）
+   * - 外：くさび形のレンガを半円に並べ、てっぺんに要石。レンガは濃淡を交互に（まとめて1回で描く）
+   */
+  function addTransomDecoration(parent: THREE.Object3D, radius: number, springY: number): void {
+    const bw = TRANSOM_BARS.width
+    const z = 0.045
+    const bars: THREE.BufferGeometry[] = []
+    for (const k of TRANSOM_BARS.arcs) {
+      const arc = new THREE.TorusGeometry(radius * k, bw / 2, 8, 48, Math.PI)
+      arc.translate(0, springY, z)
+      bars.push(arc)
+    }
+    for (const deg of TRANSOM_BARS.spokes) {
+      const a = (deg * Math.PI) / 180
+      const from = radius * TRANSOM_BARS.arcs[0]
+      const len = radius - from
+      const spoke = new THREE.BoxGeometry(len, bw, bw)
+      spoke.translate(from + len / 2, 0, 0)
+      spoke.rotateZ(a)
+      spoke.translate(0, springY, z)
+      bars.push(spoke)
+    }
+    const base = new THREE.BoxGeometry(radius * 2, bw * 1.6, bw * 1.4)
+    base.translate(0, springY, z)
+    bars.push(base)
+    // 合わせるため、全部を位置・法線・UV だけにそろえる
+    const merged = mergeGeometries(bars.map((b) => (b.index ? b.toNonIndexed() : b)))
+    for (const b of bars) b.dispose()
+    if (merged) {
+      const m = mesh(parent, merged, mat.transomBar, 0, 0, 0)
+      m.name = 'transom-bars'
+    }
+
+    // くさび形のレンガ（角度 0 を中心にした1個の形を、回して並べる）
+    const n = DOOR_ARCH.bricks
+    const step = Math.PI / n
+    const half = (step / 2) * (1 - DOOR_ARCH.joint)
+    const r0 = radius
+    const r1 = radius + DOOR_ARCH.thickness
+    const wedge = (outer: number) => {
+      const s = new THREE.Shape()
+      s.moveTo(Math.cos(-half) * r0, Math.sin(-half) * r0)
+      s.lineTo(Math.cos(-half) * outer, Math.sin(-half) * outer)
+      s.absarc(0, 0, outer, -half, half, false)
+      s.lineTo(Math.cos(half) * r0, Math.sin(half) * r0)
+      s.absarc(0, 0, r0, half, -half, true)
+      return new THREE.ExtrudeGeometry(s, {
+        depth: 0.07,
+        bevelEnabled: true,
+        bevelSize: 0.008,
+        bevelThickness: 0.008,
+        bevelSegments: 1,
+        curveSegments: 4,
+      })
+    }
+    const keyIndex = (n - 1) / 2
+    const bricks = new THREE.InstancedMesh(wedge(r1), mat.brick, n - 1)
+    const m4 = new THREE.Matrix4()
+    const light = new THREE.Color(0xd2ab80)
+    const dark = new THREE.Color(0xb08560)
+    let index = 0
+    for (let i = 0; i < n; i++) {
+      if (i === keyIndex) continue
+      const a = step * (i + 0.5)
+      m4.makeRotationZ(a).setPosition(0, springY, 0.13)
+      bricks.setMatrixAt(index, m4)
+      bricks.setColorAt(index, i % 2 === 0 ? light : dark)
+      index++
+    }
+    bricks.name = 'transom-bricks'
+    parent.add(bricks)
+    // 要石：少し外へ飛び出し、手前にも出る
+    const keystone = mesh(parent, wedge(r1 + DOOR_ARCH.keystoneExtra), mat.keystone, 0, springY, 0.15)
+    keystone.rotation.z = Math.PI / 2
+    keystone.name = 'transom-keystone'
   }
 
   // ---- 柱と梁 ------------------------------------------------------------------
@@ -350,9 +442,10 @@ export function createRoom(): Room {
   })
   const doorOpening: WallOpening = {
     center: 0,
-    half: DOOR.width / 2 + DOOR.frame + 0.03,
+    // レンガのアーチと要石の分も空ける
+    half: DOOR.width / 2 + Math.max(DOOR.frame, DOOR_ARCH.thickness) + 0.05,
     bottom: 0,
-    top: DOOR.rectH + DOOR.width / 2 + DOOR.frame + 0.02,
+    top: DOOR.rectH + DOOR.width / 2 + DOOR_ARCH.thickness + DOOR_ARCH.keystoneExtra + 0.04,
   }
   const interior = createInterior({
     ceilingY: H,

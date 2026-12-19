@@ -142,6 +142,7 @@ const effects = createEffects({
 
 // 触ったとき：回数を数え、カメラが寄って揺れ、展示物が反応し、イベントを流す
 const focusBox = new THREE.Box3()
+let attractStarted = false
 const input = createPointerInput({
   element: renderer.domElement,
   camera,
@@ -149,6 +150,7 @@ const input = createPointerInput({
   exhibits,
   occluders: room.occluders,
   onPick(exhibit) {
+    if (!attractStarted) return
     const count = game.touch(exhibit.id)
     if (count <= 0) return
     rig.focus(focusBox.setFromObject(exhibit.object).getCenter(new THREE.Vector3()))
@@ -190,7 +192,7 @@ renderer.setAnimationLoop(() => {
   last = now
   input.update()
   game.update(now, input.lastActivityAt)
-  if (game.mode === 'attract') {
+  if (attractStarted && game.mode === 'attract') {
     if (now >= nextDemoAt) {
       const demo = exhibits[demoIndex]
       demoIndex = (demoIndex + 1) % exhibits.length
@@ -227,6 +229,15 @@ renderer.setAnimationLoop(() => {
 
 createRoot(uiRoot).render(
   <StrictMode>
-    <Ui bus={events} clock={clock} debug={config.debug} game={game} />
+    <Ui
+      bus={events}
+      clock={clock}
+      debug={config.debug}
+      game={game}
+      onStartAttract={() => {
+        attractStarted = true
+        nextDemoAt = clock.now() + demoIntervalMs
+      }}
+    />
   </StrictMode>,
 )

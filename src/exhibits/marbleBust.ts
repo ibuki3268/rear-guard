@@ -473,6 +473,7 @@ export function createMarbleBustExhibit(
     if (to === 'attract') {
       angerTarget = 0
       tracking = false
+      shatterPending = false
       if (phase === 'shattered') startRewind()
     }
   })

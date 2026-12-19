@@ -572,6 +572,12 @@ export function createStatueExhibit(ctx: ExhibitContext): Exhibit {
   fragments.boundingBox = fixedBox.clone()
   fragments.boundingSphere = fixedBox.getBoundingSphere(new THREE.Sphere())
   root.add(fragments)
+  const hitTargets: THREE.Object3D[] = [pedestal, bust, fragments]
+  function setBustHitTarget(enabled: boolean): void {
+    const index = hitTargets.indexOf(bust)
+    if (enabled && index < 0) hitTargets.splice(1, 0, bust)
+    else if (!enabled && index >= 0) hitTargets.splice(index, 1)
+  }
   const fPos = new Float32Array(FRAGMENTS * 3)
   const fVel = new Float32Array(FRAGMENTS * 3)
   const fHome = new Float32Array(FRAGMENTS * 3)
@@ -753,6 +759,7 @@ export function createStatueExhibit(ctx: ExhibitContext): Exhibit {
     fragments.count = FRAGMENTS
     fragments.visible = true
     bust.visible = false
+    setBustHitTarget(false)
     writeFragments()
 
     // 粉塵と衝撃の輪
@@ -847,6 +854,7 @@ export function createStatueExhibit(ctx: ExhibitContext): Exhibit {
       fragments.visible = false
       fragments.count = 0
       bust.visible = true
+      setBustHitTarget(true)
       phase = 'intact'
       popT = 0
       emit(bustToRoot(local.set(0, 0.4, 0)), up, 50, 1.2, 2.5, [0.7, 0.68, 0.64], 1.0, 0.3)
@@ -889,7 +897,7 @@ export function createStatueExhibit(ctx: ExhibitContext): Exhibit {
     id: 'statue',
     object: root,
     // 粒子（Points）は判定が広すぎるので含めない。砕けた破片は触れる
-    hitTargets: [pedestal, bust, fragments],
+    hitTargets,
 
     touch(count) {
       angerTarget = THREE.MathUtils.clamp((count - 1) / (MAX_ANGER_AT - 1), 0, 1)

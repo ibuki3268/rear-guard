@@ -53,7 +53,10 @@ export function Broadcast({ bus }: { bus: GameEventBus }) {
     const offBroadcast = bus.on('broadcast', ({ text }) => {
       const trimmed = typeof text === 'string' ? text.trim() : ''
       if (!trimmed) return
-      const clipped = trimmed.length > MAX_CHARS ? `${trimmed.slice(0, MAX_CHARS - 1)}…` : trimmed
+      // 文字（コードポイント）単位で数えて切る。.slice だと絵文字などの2単位の文字が
+      // 真ん中で割れて、末尾が化けることがある
+      const chars = Array.from(trimmed)
+      const clipped = chars.length > MAX_CHARS ? `${chars.slice(0, MAX_CHARS - 1).join('')}…` : trimmed
       clearTimers()
       seq += 1
       setShown({ text: clipped, seq })

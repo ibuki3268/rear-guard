@@ -8,7 +8,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Config } from '../config'
 import type { Exhibit, ExhibitContext, GameEventBus, GameEvents, Rng } from '../contracts'
 import { createEventBus } from '../events'
+import { wrapLegacy } from '../exhibits/legacy'
+import { createDinoExhibit } from '../exhibits/dino'
 import { createMarbleBustExhibit } from '../exhibits/marbleBust'
+import { createPaintingExhibit } from '../exhibits/picture'
 import { createStatueExhibit } from '../exhibits/statue'
 import { createTankExhibit } from '../exhibits/tank'
 import { createVaseExhibit } from '../exhibits/vase'
@@ -18,34 +21,24 @@ interface Entry {
   create(ctx: ExhibitContext): Exhibit
 }
 
-/**
- * vase.ts / tank.ts は contracts.ts の Exhibit と形が違う（group / onTouch / update(dt)）。
- * ビューアの中だけで Exhibit に包んで同じように扱う。
- */
-function wrapLegacy(
-  id: Exhibit['id'],
-  legacy: { group: THREE.Group; onTouch(): void; update(dt: number): void; dispose(): void },
-): Exhibit {
-  return {
-    id,
-    object: legacy.group,
-    hitTargets: [legacy.group],
-    update: (dt) => legacy.update(dt),
-    touch: () => legacy.onTouch(),
-    dispose: () => legacy.dispose(),
-  }
-}
-
 const ENTRIES: readonly Entry[] = [
   { label: '像（statue.ts）', create: (ctx) => createStatueExhibit(ctx) },
   { label: '胸像（marbleBust.ts）', create: (ctx) => createMarbleBustExhibit(ctx) },
   {
     label: '壺（vase.ts）',
-    create: (ctx) => wrapLegacy('vase', createVaseExhibit({ random: () => ctx.rng.next() })),
+    create: (ctx) => wrapLegacy('vase', () => createVaseExhibit({ random: () => ctx.rng.next() })),
   },
   {
     label: '水槽（tank.ts）',
-    create: (ctx) => wrapLegacy('aquarium', createTankExhibit({ random: () => ctx.rng.next() })),
+    create: (ctx) => wrapLegacy('aquarium', () => createTankExhibit({ random: () => ctx.rng.next() })),
+  },
+  {
+    label: '絵画（picture.ts）',
+    create: (ctx) => wrapLegacy('painting', () => createPaintingExhibit({ random: () => ctx.rng.next() })),
+  },
+  {
+    label: '恐竜（dino.ts）',
+    create: (ctx) => wrapLegacy('dino', () => createDinoExhibit({ random: () => ctx.rng.next() })),
   },
 ]
 

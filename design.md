@@ -78,7 +78,9 @@ ATTRACT（呼び込み） → PLAY → RESULT（プレート） → ATTRACT
 予算：ドローコール250以下、三角形60万以下。同じ小物はジオメトリ共有かInstancedMesh。
 性能が落ちたら後処理→影→粒子→解像度の順に自動で落とす。造形と質感は最後まで落とさない。
 
-外部モデルは使わない。プリミティブと回転体（LatheGeometry）で造形する。
+基本はプリミティブと回転体（LatheGeometry）で造形する。
+外部モデルはCC0（Poly Havenなど）に限り使ってよい。`public/models/` に置き、使うファイルの先頭に出典URLを書く。
+現在使っているもの：像 `marble_bust_01`（https://polyhaven.com/a/marble_bust_01 、src/exhibits/marbleBust.ts）。
 外部CDN依存はOK。その代わり見た目をちゃんと作る。
 
 ## 5. 技術構成

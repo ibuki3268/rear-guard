@@ -12,6 +12,7 @@ use Time::HiRes qw(time);
 my $root = $Bin;
 $root =~ s/[\\\/]api$//;
 my $port = $ENV{PORT} // 3000;
+my $host = $ENV{HOST} // '127.0.0.1';
 my $max_header_bytes = 8192;
 my $max_request_body_bytes = 4096;
 my $request_timeout_sec = 5;
@@ -156,14 +157,14 @@ sub serve_static {
 }
 
 my $server = IO::Socket::INET->new(
-    LocalAddr => '127.0.0.1',
+    LocalAddr => $host,
     LocalPort => $port,
     Listen => 10,
     Proto => 'tcp',
     ReuseAddr => 1,
 ) or die "Cannot listen on port $port: $!\n";
 
-print "rear-guard API listening on http://127.0.0.1:$port\n";
+print "rear-guard API listening on http://$host:$port\n";
 
 $SIG{CHLD} = 'IGNORE';
 CLIENT: while (my $client = $server->accept) {

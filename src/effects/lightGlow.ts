@@ -19,6 +19,11 @@ export interface GlowLook {
   readonly twinkle: number
 }
 
+export interface GlowOptions {
+  /** true なら、ジオメトリの aSize（粒ごとの大きさの倍率）を掛ける */
+  readonly perParticleSize?: boolean
+}
+
 export interface LightGlow {
   /** 毎フレーム呼ぶ。瞬きを動かす */
   setTime(seconds: number): void
@@ -98,11 +103,18 @@ function glowFunctions(): string {
 
 /**
  * PointsMaterial に光の判定を足す。ジオメトリには粒ごとの瞬きのずれ（aPhase、0〜1）が要る。
+ * options.perParticleSize なら aSize も要る。
  * key は描画の作り分け用の名前（材質ごとに変える）
  */
-export function applyLightGlow(material: THREE.PointsMaterial, look: GlowLook, key: string): LightGlow {
+export function applyLightGlow(
+  material: THREE.PointsMaterial,
+  look: GlowLook,
+  key: string,
+  options: GlowOptions = {},
+): LightGlow {
   const time = { value: 0 }
-  const functions = glowFunctions()
+  const functions = glowFunctions() + (options.perParticleSize ? '\nattribute float aSize;' : '')
+  const sizeScale = options.perParticleSize ? ' * aSize' : ''
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uGlowTime = time
@@ -121,7 +133,7 @@ export function applyLightGlow(material: THREE.PointsMaterial, look: GlowLook, k
       )
       .replace(
         '#include <logdepthbuf_vertex>',
-        `gl_PointSize *= 1.0 + vGlow * ${f(look.grow)};\n#include <logdepthbuf_vertex>`,
+        `gl_PointSize *= (1.0 + vGlow * ${f(look.grow)})${sizeScale};\n#include <logdepthbuf_vertex>`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGlow;')

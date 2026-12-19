@@ -1,4 +1,4 @@
-// エフェクトのまとめ役。イベントを聞いて、音と粒子を同時に出す。
+// エフェクトのまとめ役。イベントを聞いて、音と粒子を同時に出す（粒子は展示物ごとに違う：bursts.ts）。
 // Three.js の世界側（React の外）で動く。展示物は直接参照せず、exhibit:touched だけを見る。
 //
 // main.tsx からの使い方:
@@ -8,14 +8,15 @@ import * as THREE from 'three'
 import type { ExhibitId, GameEventBus, Rng } from '../contracts'
 import { type Ambient, createAmbient } from './ambient'
 import { createSound } from './audio'
-import { createBeamMotes, createBurst, createDust, createSoftDotTexture } from './particles'
+import { createBursts } from './bursts'
+import { createBeamMotes, createDust, createSoftDotTexture } from './particles'
 
 export interface EffectsOptions {
   /** 粒子を足す先（通常は scene） */
   parent: THREE.Object3D
   events: GameEventBus
   rng: Rng
-  /** 展示物の中心（ワールド座標）を返す。分からなければ null。粉はここから舞う */
+  /** 展示物の中心（ワールド座標）を返す。分からなければ null。粒はここを基準に飛ぶ */
   locate?: (id: ExhibitId) => THREE.Vector3 | null
   /** false なら粒子を出さない（重いとき用）。音は鳴る。既定は true */
   particles?: boolean
@@ -33,7 +34,7 @@ export interface Effects {
   dispose(): void
 }
 
-/** locate が無い・位置が分からないときに粉を出す位置（部屋の中央、腰の高さ） */
+/** locate が無い・位置が分からないときに粒を出す位置（部屋の中央、腰の高さ） */
 const FALLBACK_ORIGIN = new THREE.Vector3(0, 1.0, 0)
 
 /**
@@ -68,16 +69,16 @@ export function createEffects(options: EffectsOptions): Effects {
 
   const dotTexture = createSoftDotTexture()
   const dust = createDust(rng, dotTexture)
-  const burst = createBurst(rng, dotTexture)
+  const bursts = createBursts(rng, dotTexture)
   const motes = createBeamMotes(rng, dotTexture)
   const sound = createSound({ rng })
-  parent.add(dust.object, motes.object, burst.object)
+  parent.add(dust.object, motes.object, ...bursts.objects)
   applyParticlesVisible()
 
   function applyParticlesVisible(): void {
     dust.object.visible = particlesOn
     motes.object.visible = particlesOn
-    burst.object.visible = particlesOn
+    for (const o of bursts.objects) o.visible = particlesOn
   }
 
   /** 1つが失敗しても、残りの演出は出す */
@@ -97,7 +98,7 @@ export function createEffects(options: EffectsOptions): Effects {
       sound.playTouch(id, count)
     })
     if (particlesOn) {
-      safely('burst', () => burst.emit(origin.copy(locate?.(id) ?? FALLBACK_ORIGIN)))
+      safely('burst', () => bursts.emit(id, origin.copy(locate?.(id) ?? FALLBACK_ORIGIN)))
     }
   })
 
@@ -122,7 +123,7 @@ export function createEffects(options: EffectsOptions): Effects {
         try {
           dust.update(dt, elapsed)
           motes.update(dt, elapsed)
-          burst.update(dt, elapsed)
+          bursts.update(dt, elapsed)
         } catch (error) {
           if (!particlesFailed) {
             particlesFailed = true
@@ -155,10 +156,10 @@ export function createEffects(options: EffectsOptions): Effects {
       if (disposed) return
       disposed = true
       offTouched()
-      parent.remove(dust.object, motes.object, burst.object)
+      parent.remove(dust.object, motes.object, ...bursts.objects)
       dust.dispose()
       motes.dispose()
-      burst.dispose()
+      bursts.dispose()
       dotTexture.dispose()
       ambient?.dispose()
       ambient = null

@@ -5,6 +5,7 @@ use utf8;
 use IO::Socket::INET;
 use IO::Select;
 use JSON::PP;
+use B ();
 use FindBin qw($Bin);
 use Time::HiRes qw(time);
 
@@ -21,6 +22,17 @@ my %allowed_exhibits = map { $_ => 1 } qw(vase statue aquarium painting dino);
 
 my $json = JSON::PP->new->utf8->canonical;
 
+sub is_json_string {
+    return 0 unless defined $_[0] && !ref($_[0]);
+    return (B::svref_2object(\$_[0])->FLAGS & B::SVp_POK()) != 0;
+}
+
+sub is_json_integer {
+    return 0 unless defined $_[0] && !ref($_[0]);
+    return 0 unless B::svref_2object(\$_[0])->FLAGS & B::SVp_IOK();
+    return $_[0] =~ /\A\d+\z/;
+}
+
 sub read_json_file {
     my ($path) = @_;
     open my $fh, '<:raw', $path or die "Cannot read $path: $!\n";
@@ -34,13 +46,17 @@ sub read_json_file {
 
 my $lines = read_json_file("$root/api/data/lines.json");
 die "api/data/lines.json must contain an array\n" unless ref($lines) eq 'ARRAY';
+my %allowed_line_tags = map { $_ => 1 } ('common', keys %allowed_exhibits);
 for my $line (@$lines) {
     die "Invalid line entry in api/data/lines.json\n"
         unless ref($line) eq 'HASH'
-            && defined $line->{tag} && $line->{tag} ne ''
-            && defined $line->{anger}
-            && $line->{anger} =~ /\A\d+\z/
-            && defined $line->{text} && $line->{text} ne '';
+            && is_json_string($line->{tag})
+            && length($line->{tag})
+            && $allowed_line_tags{$line->{tag}}
+            && is_json_integer($line->{anger})
+            && $line->{anger} <= 3
+            && is_json_string($line->{text})
+            && length($line->{text});
 }
 
 my $specimens = read_json_file("$root/api/data/specimen.json");
@@ -49,12 +65,15 @@ die "api/data/specimen.json must not be empty\n" unless @$specimens;
 for my $specimen (@$specimens) {
     die "Invalid specimen entry in api/data/specimen.json\n"
         unless ref($specimen) eq 'HASH'
-            && defined $specimen->{name}
-            && defined $specimen->{scientificName}
-            && defined $specimen->{features}
-            && defined $specimen->{diet}
-            && defined $specimen->{danger}
-            && $specimen->{danger} =~ /\A\d+\z/;
+            && is_json_string($specimen->{name})
+            && length($specimen->{name})
+            && is_json_string($specimen->{scientificName})
+            && length($specimen->{scientificName})
+            && is_json_string($specimen->{features})
+            && length($specimen->{features})
+            && is_json_string($specimen->{diet})
+            && length($specimen->{diet})
+            && is_json_integer($specimen->{danger});
 }
 
 sub error_body {

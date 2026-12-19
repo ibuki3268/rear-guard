@@ -6,7 +6,7 @@ import type {
   Clock,
   Mode,
 } from '../contracts'
-import { fetchLines, fetchSpecimen, postLog, type Line } from '../data/api'
+import { bundledLines, fetchLines, fetchSpecimen, postLog, type Line } from '../data/api'
 
 export const ALL_EXHIBIT_IDS: readonly ExhibitId[] = [
   'vase',
@@ -18,6 +18,7 @@ export const ALL_EXHIBIT_IDS: readonly ExhibitId[] = [
 
 export interface GameFlow {
   readonly mode: Mode
+  start(): void
   touch(id: ExhibitId): number
   reset(): void
   update(now: number, lastActivityAt: number): void
@@ -47,10 +48,11 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
   let mode: Mode = 'attract'
   let anger = 0
   let playStartedAt = 0
-  let lines: Line[] = []
+  let lines: Line[] = [...bundledLines]
   const perExhibit = new Map<ExhibitId, number>()
   const touched = new Set<ExhibitId>()
   let disposed = false
+  let playGeneration = 0
 
   const at = () => clock.now()
 
@@ -73,6 +75,14 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
     bus.emit('anger:changed', { level: anger, at: at() })
   }
 
+  function startPlay(): number {
+    mode = 'play'
+    setAnger(0)
+    playStartedAt = at()
+    playGeneration += 1
+    return playGeneration
+  }
+
   function broadcastFor(id: ExhibitId): void {
     const candidates = lines.filter((line) =>
       line.tag === id && clampAnger(line.anger) === anger,
@@ -93,6 +103,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
 
   function resetPlay(): void {
     const from = mode
+    playGeneration += 1
     perExhibit.clear()
     touched.clear()
     setAnger(0)
@@ -103,14 +114,19 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
     get mode() {
       return mode
     },
+    start() {
+      if (disposed || mode !== 'attract') return
+      const from = mode
+      startPlay()
+      bus.emit('mode:changed', { from, to: mode, at: at() })
+    },
     touch(id) {
       if (disposed || mode === 'result') return -1
 
       let enteredPlay = false
+      let transitionGeneration = playGeneration
       if (mode === 'attract') {
-        mode = 'play'
-        setAnger(0)
-        playStartedAt = at()
+        transitionGeneration = startPlay()
         enteredPlay = true
       }
 
@@ -125,7 +141,7 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       if (enteredPlay) {
         const transitionAt = at()
         queueMicrotask(() => {
-          if (mode !== 'attract') {
+          if (playGeneration === transitionGeneration && mode !== 'attract') {
             bus.emit('mode:changed', { from: 'attract', to: 'play', at: transitionAt })
           }
         })
@@ -141,8 +157,9 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       if (ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {
         setMode(mode, 'result')
         const seed = Math.floor(rng.next() * 0x100000000)
+        const resultGeneration = playGeneration
         void fetchSpecimen(seed, rng, config.apiTimeoutMs).then((specimen) => {
-          if (disposed || mode !== 'result') return
+          if (disposed || mode !== 'result' || resultGeneration !== playGeneration) return
           const text = trimLine(`本日の展示物は「${specimen.name}」です。`)
           if (text) bus.emit('broadcast', { text, at: at() })
         })

@@ -24,7 +24,9 @@ import { Ui } from './ui'
 
 const config = loadConfig(window.location.search)
 const clock: Clock = { now: () => performance.now() }
-const rng = createRng(config.seed ?? Date.now())
+const seed = config.seed ?? Date.now()
+const rng = createRng(seed)
+const shakeRng = createRng(seed ^ 0x9e3779b9)
 const events: GameEventBus = createEventBus<GameEvents>()
 const ctx: ExhibitContext = { config, rng, clock, events }
 
@@ -73,8 +75,8 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100)
 const room = createRoom()
 scene.add(room.object)
 
-const rig = createCameraRig(camera, config, rng)
-// 状態遷移（A4）ができるまでは PLAY のまま。A4 が mode:changed を出せば追従する
+const rig = createCameraRig(camera, config, shakeRng)
+// 進行が通知するモード変更にカメラを追従させる
 events.on('mode:changed', ({ to }) => rig.setMode(to))
 const game = createGameFlow({ config, clock, rng, bus: events })
 
@@ -202,6 +204,6 @@ renderer.setAnimationLoop(() => {
 
 createRoot(uiRoot).render(
   <StrictMode>
-    <Ui bus={events} clock={clock} debug={config.debug} />
+    <Ui bus={events} clock={clock} debug={config.debug} game={game} />
   </StrictMode>,
 )

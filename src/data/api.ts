@@ -1,4 +1,4 @@
-import fallbackLines from '../../api/data/lines.json'
+import fallbackLinesData from '../../api/data/lines.json'
 import fallbackSpecimens from '../../api/data/specimen.json'
 import type { Rng } from '../contracts'
 
@@ -7,6 +7,8 @@ export interface Line {
   anger: number
   text: string
 }
+
+export const bundledLines: Line[] = fallbackLinesData as Line[]
 
 export interface Specimen {
   name: string
@@ -56,7 +58,9 @@ export async function fetchLines(tag?: string, timeoutMs = 800): Promise<Line[]>
     return await requestJson<Line[]>(`/api/v1/lines${query}`, timeoutMs)
   } catch (error) {
     console.warn('[api] lines fallback', error)
-    return fallbackLines as Line[]
+    return tag
+      ? bundledLines.filter((line) => line.tag === tag)
+      : bundledLines
   }
 }
 

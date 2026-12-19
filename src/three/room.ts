@@ -81,8 +81,9 @@ const FLOOR_FABRIC_SCALE = 2.6
 
 /** 中央の通路の絨毯の大きさ m */
 const RUNNER = { width: 2.8, length: 8.7 } as const
-/** 絨毯の金の模様の色（起毛の明暗を掛けて使う。リニアの値） */
+/** 絨毯の金の模様の色と、その陰影の濃い金色（起毛の明暗を掛けて使う。リニアの値） */
 const RUNNER_GOLD = new THREE.Color(0.85, 0.54, 0.17)
+const RUNNER_GOLD_SHADOW = new THREE.Color(0.3, 0.16, 0.03)
 
 /** 扉（奥壁の中央）の寸法 */
 const DOOR = { width: 1.9, rectH: 2.4, frame: 0.18 } as const
@@ -429,28 +430,31 @@ function archFrame(w: number, h: number, t: number, depth: number): THREE.Extrud
 }
 
 /**
- * 絨毯の材質に金の模様を足す。型（pattern）の不透明度の所だけ、色を「金 × 起毛の明るさ」に染め替える。
+ * 絨毯の材質に金の模様を足す。型（pattern）の G の所を「濃い金 × 起毛の明るさ」（陰影）、
+ * その上から R の所を「金 × 起毛の明るさ」に染め替える。
  * 型は繰り返さず絨毯全体を覆うので、繰り返し用の UV（vMapUv）ではなく元の UV で読む
  */
 function applyRunnerPattern(material: THREE.MeshStandardMaterial, pattern: THREE.Texture): void {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uRunnerPattern = { value: pattern }
     shader.uniforms.uRunnerGold = { value: RUNNER_GOLD }
+    shader.uniforms.uRunnerShadow = { value: RUNNER_GOLD_SHADOW }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vRunnerUv;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRunnerUv = uv;')
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec2 vRunnerUv;\nuniform sampler2D uRunnerPattern;\nuniform vec3 uRunnerGold;',
+        '#include <common>\nvarying vec2 vRunnerUv;\nuniform sampler2D uRunnerPattern;\nuniform vec3 uRunnerGold;\nuniform vec3 uRunnerShadow;',
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         {
           float pile = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          float gold = texture2D(uRunnerPattern, vRunnerUv).a;
-          diffuseColor.rgb = mix(diffuseColor.rgb, uRunnerGold * pile * 1.25, gold);
+          vec2 layers = texture2D(uRunnerPattern, vRunnerUv).rg;
+          diffuseColor.rgb = mix(diffuseColor.rgb, uRunnerShadow * pile, layers.g);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uRunnerGold * pile * 1.25, layers.r);
         }`,
       )
   }

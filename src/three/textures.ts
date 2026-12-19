@@ -221,7 +221,9 @@ export function createGlowTexture(): THREE.CanvasTexture {
 // ---- 絨毯の金の模様（型） -------------------------------------------------------------
 
 /**
- * 中央の通路の絨毯に重ねる金の模様の「型」。白い所（不透明度）が金色になる。
+ * 中央の通路の絨毯に重ねる金の模様の「型」。2 層を色の成分に入れる：
+ * - R：明るい金の模様
+ * - G：濃い金の陰影（模様を少し太らせて右下へずらし、ぼかしたもの）。模様が浮き彫りのように見える
  * 絨毯全体を1枚で覆う（繰り返さない）。width・length は絨毯の大きさ m
  * - ふち：ひし形の透かしを連ねた太い帯と、内側の細い線 2 本
  * - 四隅：花の飾り
@@ -384,8 +386,31 @@ export function createRunnerPatternTexture(width: number, length: number): THREE
     }
   }
 
+  // ---- 2 層にまとめる：R = 模様、G = 陰影 ----
+  const [, shadowCtx] = canvas(w, h)
+  shadowCtx.filter = `blur(${RUNNER_SHADOW.blur}px)`
+  // 太らせる：周りに少しずつずらして重ね描き → 右下へずらす
+  const { offset, spread } = RUNNER_SHADOW
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2
+    shadowCtx.drawImage(c, offset + Math.cos(a) * spread, offset * 1.2 + Math.sin(a) * spread)
+  }
+  const pattern = ctx.getImageData(0, 0, w, h)
+  const shadow = shadowCtx.getImageData(0, 0, w, h)
+  const out = new ImageData(w, h)
+  for (let i = 0; i < out.data.length; i += 4) {
+    out.data[i] = pattern.data[i + 3]
+    out.data[i + 1] = shadow.data[i + 3]
+    out.data[i + 2] = 0
+    out.data[i + 3] = 255
+  }
+  ctx.putImageData(out, 0, 0)
+
   const texture = toTexture(c, false)
   texture.wrapS = THREE.ClampToEdgeWrapping
   texture.wrapT = THREE.ClampToEdgeWrapping
   return texture
 }
+
+/** 絨毯の模様の陰影：ずらす量・太らせる量・ぼかし（画素） */
+const RUNNER_SHADOW = { offset: 5, spread: 3, blur: 2.5 } as const

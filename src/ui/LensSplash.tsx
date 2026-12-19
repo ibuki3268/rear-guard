@@ -6,7 +6,7 @@
 // くしゃみの瞬間を知らせるイベントは無いので、像と同じ決まりで時刻を計算して合わせる。
 //   - 吸い込み中にもう一度触っても、くしゃみは早まらない（同じくしゃみのまま）
 //   - 6回目以降は長く吸い込んで木っ端みじんになる。しぶきも多い
-//   - 砕けて戻るまで（約6秒）は、触ってもくしゃみをしない
+//   - 砕けて戻るまで（約6秒。砕けている間に触ると延びる）は、触ってもくしゃみをしない
 // 呼び込みの実演はイベントを出さないので、ここでは濡れない。
 import { type CSSProperties, useEffect, useState } from 'react'
 import type { GameEventBus } from '../contracts'
@@ -18,8 +18,12 @@ const INHALE_MS = 550
 const SHATTER_INHALE_MS = 1100
 /** 何回目から木っ端みじんか（marbleBust.ts の SHATTER_AT と揃える） */
 const SHATTER_AT = 6
-/** 砕けてから元に戻るまで ms（marbleBust.ts の REASSEMBLE_AFTER + REWIND） */
-const SHATTERED_MS = 6000
+/** 砕けてから巻き戻り始めるまで ms（marbleBust.ts の REASSEMBLE_AFTER） */
+const REASSEMBLE_MS = 5000
+/** 砕けている間に触ると、巻き戻りがここまで延びる ms（marbleBust.ts の touch の 2.5） */
+const HOP_DELAY_MS = 2500
+/** 巻き戻りの長さ ms（marbleBust.ts の REWIND）。この間に触ってもくしゃみしない */
+const REWIND_MS = 1000
 
 /** 水滴の数（ふつう・木っ端みじん） */
 const DROPS = { normal: 22, big: 36 }
@@ -106,10 +110,15 @@ function makeSplash(seq: number, delay: number, big: boolean, seed: number): Spl
   }
 }
 
+/** 垂れる水滴は、乾き終わるのが乾く時間のこの倍（lens-splash.css の .ls-slides と揃える） */
+const SLIDE_DRY_SCALE = 1.4
+
 /** 最後の水滴が消えるまで ms */
 function lifetime(s: Splash): number {
   let end = 0
-  for (const d of [...s.drops, ...s.blobs, ...s.specks]) end = Math.max(end, d.hit + d.hold + d.dry)
+  for (const d of [...s.drops, ...s.blobs, ...s.specks]) {
+    end = Math.max(end, d.hit + d.hold + d.dry * (d.slide > 0 ? SLIDE_DRY_SCALE : 1))
+  }
   return s.delay + end + 100
 }
 
@@ -157,15 +166,21 @@ export function LensSplash({ bus }: { bus: GameEventBus }) {
       if (at < sneezeAt) {
         // 吸い込み中の6回目：同じ時刻に、木っ端みじんのしぶきで出し直す
         if (big && at >= shatteredUntil) {
-          shatteredUntil = sneezeAt + SHATTERED_MS
+          shatteredUntil = sneezeAt + REASSEMBLE_MS + REWIND_MS
           show(makeSplash(++seq, sneezeAt - at, true, at ^ (count * 0x9e3779b1)), true)
         }
         return
       }
-      if (at < shatteredUntil) return
+      if (at < shatteredUntil) {
+        // 砕けている間に触ると、像は元に戻るのを遅らせる（巻き戻り中は遅らせない）
+        if (at < shatteredUntil - REWIND_MS) {
+          shatteredUntil = Math.max(shatteredUntil, at + HOP_DELAY_MS + REWIND_MS)
+        }
+        return
+      }
       const delay = big ? SHATTER_INHALE_MS : INHALE_MS
       sneezeAt = at + delay
-      if (big) shatteredUntil = sneezeAt + SHATTERED_MS
+      if (big) shatteredUntil = sneezeAt + REASSEMBLE_MS + REWIND_MS
       show(makeSplash(++seq, delay, big, at ^ (count * 0x9e3779b1)), false)
     })
 

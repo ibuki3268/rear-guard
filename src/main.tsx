@@ -14,6 +14,12 @@ import type {
 } from './contracts'
 import { createEffects } from './effects'
 import { createEventBus } from './events'
+import { createDinoExhibit } from './exhibits/dino'
+import { wrapLegacy, type WrappedLegacyExhibit } from './exhibits/legacy'
+import { createMarbleBustExhibit } from './exhibits/marbleBust'
+import { createPaintingExhibit } from './exhibits/picture'
+import { createTankExhibit } from './exhibits/tank'
+import { createVaseExhibit } from './exhibits/vase'
 import { createCameraRig } from './three/cameraRig'
 import { createPointerInput } from './three/input'
 import { createRoom } from './three/room'
@@ -81,52 +87,61 @@ const rig = createCameraRig(camera, config, shakeRng)
 events.on('mode:changed', ({ to }) => rig.setMode(to))
 const game = createGameFlow({ config, clock, rng, bus: events })
 
-/** 仮の展示物。本物ができたら src/exhibits/ の実装に差し替える */
-function createPlaceholderExhibit(
-  id: ExhibitId,
-  color: number,
-  position: THREE.Vector3,
-  { rng }: ExhibitContext,
-): Exhibit {
-  const geometry = new THREE.BoxGeometry(0.8, 0.8, 0.8)
-  const material = new THREE.MeshStandardMaterial({
-    color,
-    roughness: 0.4 + rng.next() * 0.3,
-  })
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.position.copy(position)
-  mesh.position.y = 0.4
-  const phase = rng.next() * Math.PI * 2
-  let pop = 0
-
-  return {
-    id,
-    object: mesh,
-    hitTargets: [mesh],
-    update(dt, elapsed) {
-      mesh.rotation.y = elapsed * 0.4 + phase
-      pop = Math.max(0, pop - dt * 3)
-      mesh.scale.setScalar(1 + pop * 0.3)
-    },
-    touch() {
-      pop = 1
-    },
-    dispose() {
-      geometry.dispose()
-      material.dispose()
-    },
-  }
+/** 展示物を床の (x, z) に置き、rotY だけ回す（正面は +Z） */
+function place<T extends Exhibit>(exhibit: T, x: number, z: number, rotY = 0): T {
+  exhibit.object.position.set(x, 0, z)
+  exhibit.object.rotation.y = rotY
+  return exhibit
 }
 
-// 仮展示物を5つ置き、進捗表示・結果判定と ExhibitId を揃える
-const exhibits: Exhibit[] = [
-  createPlaceholderExhibit('vase', 0xc8553d, new THREE.Vector3(-3.5, 0, -4.4), ctx),
-  createPlaceholderExhibit('statue', 0xe0d6c3, new THREE.Vector3(0, 0, 0.8), ctx),
-  createPlaceholderExhibit('aquarium', 0x3d7ac8, new THREE.Vector3(-7.2, 0, -0.6), ctx),
-  createPlaceholderExhibit('painting', 0x9b543c, new THREE.Vector3(7.2, 0, -0.6), ctx),
-  createPlaceholderExhibit('dino', 0xd8c6a5, new THREE.Vector3(3.5, 0, -4.4), ctx),
+/**
+ * 旧形式の展示物は毎フレーム乱数を引くので、共有の rng を渡すと他の並びがずれる。
+ * 種から1本ずつ別の乱数列を作って渡す
+ */
+const ownRandom = (salt: number) => {
+  const own = createRng(seed ^ salt)
+  return () => own.next()
+}
+
+// 配置は design.md「3. 博物館感」：奥壁に壺と恐竜、左壁に絵画、右壁に水槽（窓の間）、中央手前に像
+// 旧形式は作り直せるよう、作り方（関数）ごと渡す
+const vaseRandom = ownRandom(0x1a2b3c4d)
+const tankRandom = ownRandom(0x2b3c4d5e)
+const paintingRandom = ownRandom(0x3c4d5e6f)
+const dinoRandom = ownRandom(0x4d5e6f70)
+const legacyExhibits = [
+  place(wrapLegacy('vase', () => createVaseExhibit({ random: vaseRandom })), -3.5, -4.4),
+  place(wrapLegacy('aquarium', () => createTankExhibit({ random: tankRandom })), 7.2, -1.8, -Math.PI / 2),
+  place(wrapLegacy('painting', () => createPaintingExhibit({ random: paintingRandom })), -6.8, -0.6, Math.PI / 2),
+  place(wrapLegacy('dino', () => createDinoExhibit({ random: dinoRandom })), 3.5, -4.4, Math.PI), // 頭の向きを左右逆に
 ]
+const statue = place(createMarbleBustExhibit(ctx), 0, 0.8)
+const exhibits: Exhibit[] = [legacyExhibits[0], statue, ...legacyExhibits.slice(1)]
 for (const exhibit of exhibits) scene.add(exhibit.object)
+
+// 呼び込みの実演で触られた状態を、プレイに持ち越さない。
+// - 呼び込みに戻ったら全部戻す
+// - プレイが始まったら、そのプレイでまだ触られていない物を戻す
+//   （最初の1回は mode:changed(play) より先に届くので、それは消さない）
+const touchedThisPlay = new Set<ExhibitId>()
+events.on('mode:changed', ({ to }) => {
+  if (to === 'attract') {
+    touchedThisPlay.clear()
+    for (const e of legacyExhibits) e.reset()
+  } else if (to === 'play') {
+    for (const e of legacyExhibits) if (!touchedThisPlay.has(e.id)) e.reset()
+  }
+})
+
+/** 寄ったときに見る点（展示物ローカル）。無ければ展示物の中心を見る */
+const FOCUS_LOCAL: Partial<Record<ExhibitId, THREE.Vector3>> = {
+  dino: new THREE.Vector3(1.83, 2.2, 0), // 頭骨の中心。全体の中心だと胴を見てしまう
+}
+function focusPoint(exhibit: Exhibit): THREE.Vector3 {
+  const local = FOCUS_LOCAL[exhibit.id]
+  if (local) return exhibit.object.localToWorld(local.clone())
+  return new THREE.Box3().setFromObject(exhibit.object).getCenter(new THREE.Vector3())
+}
 
 // 触った音・埃・粉。exhibit:touched を聞いて動く
 const effects = createEffects({
@@ -141,7 +156,6 @@ const effects = createEffects({
 })
 
 // 触ったとき：回数を数え、カメラが寄って揺れ、展示物が反応し、イベントを流す
-const focusBox = new THREE.Box3()
 let attractStarted = false
 const input = createPointerInput({
   element: renderer.domElement,
@@ -153,7 +167,8 @@ const input = createPointerInput({
     if (!attractStarted) return
     const count = game.touch(exhibit.id)
     if (count <= 0) return
-    rig.focus(focusBox.setFromObject(exhibit.object).getCenter(new THREE.Vector3()))
+    touchedThisPlay.add(exhibit.id)
+    rig.focus(focusPoint(exhibit))
     rig.shake(0.6)
     try {
       exhibit.touch(count)
@@ -181,9 +196,17 @@ window.addEventListener('keydown', (event) => {
 const failed = new Set<ExhibitId>()
 const failedDemo = new Set<ExhibitId>()
 const start = clock.now()
-const demoIntervalMs = 5_000
+/** 呼び込みの実演：1点が反応を見せる時間。過ぎたら触る前の状態へ戻す */
+const demoReactMs = 5_000
+/** 触っていない状態を見せる時間（各展示物について） */
+const demoIdleMs = 30_000
+/** 実演の間隔。1周（間隔×展示物の数）から反応時間を引いた残りが demoIdleMs になるようにする */
+const demoIntervalMs = (demoReactMs + demoIdleMs) / exhibits.length
 let nextDemoAt = start + demoIntervalMs
 let demoIndex = 0
+/** 直前に実演した旧形式の展示物と、触る前の状態へ戻す時刻 */
+let lastDemo: WrappedLegacyExhibit | undefined
+let demoResetAt = Infinity
 let last = start
 renderer.setAnimationLoop(() => {
   const now = clock.now()
@@ -193,10 +216,18 @@ renderer.setAnimationLoop(() => {
   input.update()
   game.update(now, input.lastActivityAt)
   if (attractStarted && game.mode === 'attract') {
+    if (now >= demoResetAt) {
+      lastDemo?.reset()
+      lastDemo = undefined
+      demoResetAt = Infinity
+    }
     if (now >= nextDemoAt) {
       const demo = exhibits[demoIndex]
       demoIndex = (demoIndex + 1) % exhibits.length
       nextDemoAt = now + demoIntervalMs
+      lastDemo?.reset()
+      lastDemo = legacyExhibits.find((e) => e === demo)
+      demoResetAt = now + demoReactMs
       // Demo reactions bypass game/events so they cannot trigger sounds or progress.
       try {
         demo.touch(1)

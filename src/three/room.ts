@@ -97,8 +97,7 @@ const DOOR_ARCH = { bricks: 17, thickness: 0.3, keystoneExtra: 0.12, joint: 0.08
 const TRANSOM_BARS = { arcs: [0.24, 0.62], spokes: [30, 60, 90, 120, 150], width: 0.035 } as const
 
 /** シャンデリアの吊り元。扉の手前、奥の柱の列との間の天井（中央は天窓なので避ける） */
-// 扉の上の扇窓に正面から重ならないよう、天井の円盤（半径 1.3m）が手前の梁にかからない範囲で手前へ寄せる
-const CHANDELIER_AT = new THREE.Vector3(0, ROOM.height, -3.3)
+const CHANDELIER_AT = new THREE.Vector3(0, ROOM.height, -3.7)
 
 /**
  * テーブルランプの置き場所 (x, z)。部屋の四隅寄り。
@@ -179,15 +178,19 @@ export function createRoom(): Room {
       sheen: 0xa02838,
       sheenRoughness: 0.9,
     }),
-    // 扉の上の扇窓の石のアーチ：岩肌（Poly Haven の素材）。押し出し形の UV は実寸 m なので、1 ÷ 2m で繰り返す。
-    // 石ごとの濃淡は setColorAt で掛け合わせる（素材が暗いので、そちらで明るめに補正する）
-    archStone: createWoodMaterial({ kind: 'rock', repeat: [1 / WOOD_TILE.rock, 1 / WOOD_TILE.rock], normalScale: 1.5 }),
-    // 要石は一段明るく
+    // 扉の上の扇窓のアーチ：扉の枠と同じ基本の木目。押し出し形の UV は実寸 m なので、1 ÷ 1.5m で繰り返す。
+    // くさびごとに回して並べるので、木目が放射状に流れる。くさびごとの濃淡は setColorAt で掛け合わせる
+    // 壁の暗い板に埋もれないよう、扉の枠より明るめに
+    archWood: createWoodMaterial({
+      kind: 'table',
+      repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table],
+      tint: new THREE.Color(1.4, 1.1, 0.95),
+    }),
+    // 要石は少し明るい木で、アクセントに
     keystone: createWoodMaterial({
-      kind: 'rock',
-      repeat: [1 / WOOD_TILE.rock, 1 / WOOD_TILE.rock],
-      normalScale: 1.5,
-      tint: new THREE.Color(1.9, 1.8, 1.7),
+      kind: 'table',
+      repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table],
+      tint: new THREE.Color(1.8, 1.4, 1.15),
     }),
     // 扉の扉板と鏡板：マホガニー（Dark Wood）を濃い色に。UV は applyWoodUV で 2m ごとに 1 なので繰り返しは 1
     doorLeaf: createWoodMaterial({ kind: 'dark', repeat: [1, 1], tint: new THREE.Color(0.55, 0.42, 0.38) }),
@@ -308,7 +311,7 @@ export function createRoom(): Room {
   /**
    * 明かり取りの飾り（参考写真：レンガのアーチの扇窓）。
    * - 桟：中心の小さな半円・同心円の弧・放射状の桟・下の横桟（クリーム色。まとめて1つの形）
-   * - 外：くさび形の石（岩肌）を半円に並べ、てっぺんに要石。石は濃淡を控えめに交互に（まとめて1回で描く）
+   * - 外：くさび形の木を半円に並べ、てっぺんに要石。くさびは濃淡を控えめに交互に（まとめて1回で描く）
    */
   function addTransomDecoration(parent: THREE.Object3D, radius: number, springY: number): void {
     const bw = TRANSOM_BARS.width
@@ -340,7 +343,7 @@ export function createRoom(): Room {
       m.name = 'transom-bars'
     }
 
-    // くさび形の石（角度 0 を中心にした1個の形を、回して並べる）
+    // くさび形の木（角度 0 を中心にした1個の形を、回して並べる）
     const n = DOOR_ARCH.bricks
     const step = Math.PI / n
     const half = (step / 2) * (1 - DOOR_ARCH.joint)
@@ -363,11 +366,11 @@ export function createRoom(): Room {
       })
     }
     const keyIndex = (n - 1) / 2
-    const bricks = new THREE.InstancedMesh(wedge(r1), wood.archStone, n - 1)
+    const bricks = new THREE.InstancedMesh(wedge(r1), wood.archWood, n - 1)
     const m4 = new THREE.Matrix4()
-    // 素材が暗いので 1 より大きい値で明るめに。石の区切りが分かる程度の濃淡
-    const light = new THREE.Color(1.6, 1.52, 1.44)
-    const dark = new THREE.Color(1.3, 1.24, 1.18)
+    // くさびの区切りが分かる程度の濃淡
+    const light = new THREE.Color(1.15, 1.12, 1.1)
+    const dark = new THREE.Color(0.85, 0.83, 0.82)
     let index = 0
     for (let i = 0; i < n; i++) {
       if (i === keyIndex) continue

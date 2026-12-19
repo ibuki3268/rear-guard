@@ -76,7 +76,8 @@ const room = createRoom()
 scene.add(room.object)
 
 const rig = createCameraRig(camera, config, shakeRng)
-// 進行が通知するモード変更にカメラを追従させる
+// カメラはゲームの状態遷移（mode:changed）に追従する。
+// createGameFlow は作った時点で最初の mode:changed（attract）を出すので、購読はその前に置く
 events.on('mode:changed', ({ to }) => rig.setMode(to))
 const game = createGameFlow({ config, clock, rng, bus: events })
 

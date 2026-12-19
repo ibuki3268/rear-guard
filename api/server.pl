@@ -32,15 +32,18 @@ sub read_json_file {
     return $value;
 }
 
+# 宣言どおりの型か。配列・オブジェクト（JSON の true/false も参照になる）は文字列化して検査をすり抜けるので弾く
+sub is_text { my ($v) = @_; return defined $v && !ref($v) && $v ne '' }
+sub is_uint { my ($v) = @_; return defined $v && !ref($v) && $v =~ /\A\d+\z/ }
+
 my $lines = read_json_file("$root/api/data/lines.json");
 die "api/data/lines.json must contain an array\n" unless ref($lines) eq 'ARRAY';
 for my $line (@$lines) {
     die "Invalid line entry in api/data/lines.json\n"
         unless ref($line) eq 'HASH'
-            && defined $line->{tag} && $line->{tag} ne ''
-            && defined $line->{anger}
-            && $line->{anger} =~ /\A\d+\z/
-            && defined $line->{text} && $line->{text} ne '';
+            && is_text($line->{tag})
+            && is_uint($line->{anger})
+            && is_text($line->{text});
 }
 
 my $specimens = read_json_file("$root/api/data/specimen.json");
@@ -49,12 +52,11 @@ die "api/data/specimen.json must not be empty\n" unless @$specimens;
 for my $specimen (@$specimens) {
     die "Invalid specimen entry in api/data/specimen.json\n"
         unless ref($specimen) eq 'HASH'
-            && defined $specimen->{name}
-            && defined $specimen->{scientificName}
-            && defined $specimen->{features}
-            && defined $specimen->{diet}
-            && defined $specimen->{danger}
-            && $specimen->{danger} =~ /\A\d+\z/;
+            && is_text($specimen->{name})
+            && is_text($specimen->{scientificName})
+            && is_text($specimen->{features})
+            && is_text($specimen->{diet})
+            && is_uint($specimen->{danger});
 }
 
 sub error_body {

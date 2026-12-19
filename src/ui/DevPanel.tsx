@@ -2,7 +2,6 @@
 // 進行（src/game/）ができるまで、放送や怒り段階のイベントを手で流して見た目を確かめる。
 // 文面は仮。本物は src/data/lines.json から来る。
 // 部屋にまだ無い展示物（水槽・恐竜の骨）も、触ったことにして進捗を確かめられる。
-import { useRef } from 'react'
 import type { Clock, ExhibitId, GameEventBus } from '../contracts'
 
 const TOUCHABLE: readonly { id: ExhibitId; label: string }[] = [
@@ -23,15 +22,19 @@ const SAMPLES: readonly { level: number; text: string }[] = [
 /** 連打の確認で一気に流す回数 */
 const BURST_COUNT = 8
 
-export function DevPanel({ bus, clock }: { bus: GameEventBus; clock: Clock }) {
-  /** 触ったことにした回数（main.tsx と同じく通算で数える） */
-  const touchCounts = useRef(new Map<ExhibitId, number>())
-
-  const touch = (id: ExhibitId) => {
-    const count = (touchCounts.current.get(id) ?? 0) + 1
-    touchCounts.current.set(id, count)
-    bus.emit('exhibit:touched', { id, count, at: clock.now() })
-  }
+export function DevPanel({
+  bus,
+  clock,
+  touch,
+  reset,
+}: {
+  bus: GameEventBus
+  clock: Clock
+  /** 本物のクリックと同じ入口（game.touch）。ATTRACT→PLAY の切り替えと回数はゲーム側が持つ */
+  touch: (id: ExhibitId) => void
+  /** 呼び込みへ戻す入口（game.reset）。mode を直接流すとゲーム本体の状態とずれる */
+  reset: () => void
+}) {
 
   const send = (level: number, text: string) => {
     bus.emit('anger:changed', { level, at: clock.now() })
@@ -74,7 +77,7 @@ export function DevPanel({ bus, clock }: { bus: GameEventBus; clock: Clock }) {
       <button type="button" onClick={() => send(0, 'あ'.repeat(200))}>
         長文
       </button>
-      <button type="button" onClick={() => bus.emit('mode:changed', { from: 'play', to: 'attract', at: clock.now() })}>
+      <button type="button" onClick={reset}>
         呼び込みへ
       </button>
       <button type="button" onClick={() => bus.emit('mode:changed', { from: 'attract', to: 'play', at: clock.now() })}>

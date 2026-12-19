@@ -73,8 +73,11 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100)
 const room = createRoom()
 scene.add(room.object)
 
-const rig = createCameraRig(camera, config, rng)
-// 状態遷移（A4）ができるまでは PLAY のまま。A4 が mode:changed を出せば追従する
+// 揺れは毎フレーム乱数を使うので、共有の rng から種を1つだけもらった専用の乱数を渡す。
+// 共有の rng を直接使うと、揺れたフレーム数でゲーム側（放送・プレート）の並びがずれる
+const rig = createCameraRig(camera, config, createRng(Math.floor(rng.next() * 0x100000000)))
+// カメラはゲームの状態遷移（mode:changed）に追従する。
+// createGameFlow は作った時点で最初の mode:changed（attract）を出すので、購読はその前に置く
 events.on('mode:changed', ({ to }) => rig.setMode(to))
 const game = createGameFlow({ config, clock, rng, bus: events })
 
@@ -202,6 +205,6 @@ renderer.setAnimationLoop(() => {
 
 createRoot(uiRoot).render(
   <StrictMode>
-    <Ui bus={events} clock={clock} debug={config.debug} />
+    <Ui bus={events} clock={clock} debug={config.debug} touch={(id) => game.touch(id)} reset={() => game.reset()} />
   </StrictMode>,
 )

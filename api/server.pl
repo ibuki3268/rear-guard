@@ -151,19 +151,23 @@ sub serve_static {
     $type = 'text/css; charset=utf-8' if $file =~ /\.css\z/i;
     $type = 'application/json; charset=utf-8' if $file =~ /\.json\z/i;
     $type = 'image/svg+xml' if $file =~ /\.svg\z/i;
+    $type = 'image/png' if $file =~ /\.png\z/i;
+    $type = 'image/jpeg' if $file =~ /\.jpe?g\z/i;
+    $type = 'model/gltf+json' if $file =~ /\.gltf\z/i;
     send_response($client, 200, ["Content-Type: $type"], $body);
     return 1;
 }
 
 my $server = IO::Socket::INET->new(
-    LocalAddr => '127.0.0.1',
+    LocalAddr => '0.0.0.0',
     LocalPort => $port,
     Listen => 10,
     Proto => 'tcp',
     ReuseAddr => 1,
 ) or die "Cannot listen on port $port: $!\n";
 
-print "rear-guard API listening on http://127.0.0.1:$port\n";
+$| = 1; # コンテナでは標準出力が端末でないため、ログをすぐ出す
+print "rear-guard API listening on http://0.0.0.0:$port\n";
 
 $SIG{CHLD} = 'IGNORE';
 CLIENT: while (my $client = $server->accept) {

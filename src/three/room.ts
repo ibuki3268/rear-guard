@@ -54,12 +54,14 @@ export const EXHIBIT_LAYOUT: Readonly<
 }
 
 /** スポットライトの取り付け位置。展示物の真上より少し手前（客側）から当てて、正面を明るくする */
+/** スポットライトの器具の口の高さ。梁の下の面（4.55m）より下に吊るして、梁に埋まらないようにする */
+const SPOT_Y = 4.3
 const SPOT_FROM: Readonly<Record<ExhibitId, readonly [number, number, number]>> = {
-  vase: [-3.2, 4.75, -2.9],
-  dino: [3.2, 4.75, -2.9],
-  statue: [0, 4.75, 2.0],
-  painting: [-5.6, 4.75, -0.6],
-  aquarium: [5.4, 4.75, -1.8],
+  vase: [-3.2, SPOT_Y, -2.9],
+  dino: [3.2, SPOT_Y, -2.9],
+  statue: [0, SPOT_Y, 2.0],
+  painting: [-5.6, SPOT_Y, -0.6],
+  aquarium: [5.4, SPOT_Y, -1.8],
 }
 
 /** 展示物のスポットライト（取り付け位置 → 照らす点）。埃を円錐の中で光らせるとき（src/effects/）にも使う */
@@ -499,7 +501,7 @@ export function createRoom(): Room {
 
   // ---- 照明（lighting.ts）。明暗と、窓の光の筋・展示物のスポット ---------------------
 
-  const lighting = createLighting({ windows: WINDOWS, spots: SPOTS })
+  const lighting = createLighting({ windows: WINDOWS, spots: SPOTS, ceilingY: H })
   group.add(lighting.object)
 
   return {

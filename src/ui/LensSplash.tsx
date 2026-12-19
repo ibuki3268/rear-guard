@@ -242,7 +242,12 @@ function Refraction({ splashes }: { splashes: readonly Splash[] }) {
   useEffect(() => {
     if (splashes.length === 0) {
       starts.current.clear()
-      for (const el of Object.values(refs.current)) if (el) el.style.maskImage = 'none'
+      // 型のない膜は画面全体をぼかすので、膜ごと隠す
+      for (const el of Object.values(refs.current)) {
+        if (!el) continue
+        el.style.display = 'none'
+        el.style.mask = ''
+      }
       return
     }
     let frame = 0

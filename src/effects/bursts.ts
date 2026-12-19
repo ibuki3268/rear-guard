@@ -5,6 +5,9 @@
 //   名画：嵐の絵から稲妻の火花と、絵の具のしぶきが散る
 //   恐竜：骨から砂ぼこりが振り落とされ、足元にも輪になって広がり、骨のかけらが跳ねる
 //
+// 同じ展示物を触るほど派手になる：粒の数・勢い・大きさが増え（ESCALATE_UNTIL 回目で最大）、
+// FEVER_FROM 回目からは、どの展示物でも金とオレンジの火花（FEVER）が加わる。
+//
 // 粒は「光る粒（加算合成）」と「光らない粒（ほこり・かけら）」の2つの THREE.Points にまとめる（描画2回）。
 // 数は最初に決めた上限から増えない。超えたら古い粒から使い回すので、連打してもメモリも負荷も増えない。
 import * as THREE from 'three'
@@ -151,12 +154,37 @@ const RECIPES: Record<ExhibitId, readonly Layer[]> = {
   ],
 }
 
+/** 何度も触ったときに足す火花。どの展示物でも同じ。数は回数で増える（FEVER_AMOUNT） */
+const FEVER: Layer = {
+  glow: true, amount: 0, colors: [0xffe08a, 0xffb347, 0xff7a2e, 0xfff4d6], alpha: 1,
+  anchor: 'center', spread: 0.35, spray: { kind: 'sphere' }, front: 1.6,
+  speed: [2.6, 5.2], life: [0.5, 1.1], size: [0.4, 0.9], gravity: -3, drag: 2.4, flicker: 0.8, bloom: 1,
+}
+
+// ---- 回数で派手にする ------------------------------------------------------------------
+
+/** この回数で最大になる（audio.ts の MAX_ESCALATION と揃える） */
+const ESCALATE_UNTIL = 5
+/** 最大のときの倍率。1回目は全部 1 */
+const ESCALATE_MAX = { amount: 2.2, speed: 1.5, size: 1.35 }
+/** 何回目から火花（FEVER）を足すか */
+const FEVER_FROM = 3
+/** 火花の数（FEVER_FROM 回目〜最大） */
+const FEVER_AMOUNT: readonly [number, number] = [50, 130]
+
+/** 粒を出すときの倍率 */
+interface Boost {
+  amount: number
+  speed: number
+  size: number
+}
+
 // ---- 共通の値 ------------------------------------------------------------------
 
-/** 光る粒の上限 */
-const GLOW_MAX = 640
+/** 光る粒の上限（いちばん派手な壺の5回目＋火花が入る数） */
+const GLOW_MAX = 1000
 /** ほこり・かけらの上限 */
-const SOLID_MAX = 420
+const SOLID_MAX = 700
 /** 粒の大きさの基準 m（レシピの size はこの何倍か） */
 const BASE_SIZE = 0.12
 /** 床から噴き出すときの高さ m */
@@ -178,7 +206,7 @@ const SOLID_LOOK: GlowLook = { brighten: 1.6, alphaOutside: 1, alphaInside: 1, g
 /** 1つの THREE.Points と、その粒の状態 */
 interface Pool {
   readonly points: THREE.Points
-  spawn(origin: THREE.Vector3, front: THREE.Vector3, layer: Layer): void
+  spawn(origin: THREE.Vector3, front: THREE.Vector3, layer: Layer, boost: Boost): void
   update(dt: number, elapsed: number): void
   dispose(): void
 }
@@ -236,8 +264,8 @@ function createPool(rng: Rng, map: THREE.Texture, max: number, glow: boolean): P
   return {
     points,
 
-    spawn(origin, front, layer) {
-      const n = Math.min(layer.amount, max)
+    spawn(origin, front, layer, boost) {
+      const n = Math.min(Math.round(layer.amount * boost.amount), max)
       for (let k = 0; k < n; k++) {
         const i = cursor
         cursor = (cursor + 1) % max
@@ -275,7 +303,7 @@ function createPool(rng: Rng, map: THREE.Texture, max: number, glow: boolean): P
           }
           dir.normalize()
         }
-        const speed = between(layer.speed[0], layer.speed[1])
+        const speed = between(layer.speed[0], layer.speed[1]) * boost.speed
         velocity[j] = dir.x * speed + front.x * layer.front
         velocity[j + 1] = dir.y * speed
         velocity[j + 2] = dir.z * speed + front.z * layer.front
@@ -287,7 +315,7 @@ function createPool(rng: Rng, map: THREE.Texture, max: number, glow: boolean): P
         base[c + 1] = color.g
         base[c + 2] = color.b
         base[c + 3] = layer.alpha
-        baseSize[i] = between(layer.size[0], layer.size[1])
+        baseSize[i] = between(layer.size[0], layer.size[1]) * boost.size
         gravity[i] = layer.gravity
         drag[i] = layer.drag
         flicker[i] = layer.flicker
@@ -359,8 +387,8 @@ function createPool(rng: Rng, map: THREE.Texture, max: number, glow: boolean): P
 export interface Bursts {
   /** 光る粒と、ほこり・かけら。両方 scene に足す */
   readonly objects: readonly THREE.Object3D[]
-  /** center（展示物の中心、ワールド座標）から、その展示物の粒を噴き出す */
-  emit(id: ExhibitId, center: THREE.Vector3): void
+  /** center（展示物の中心、ワールド座標）から、その展示物の粒を噴き出す。count（その展示物を触った回数）が多いほど派手 */
+  emit(id: ExhibitId, center: THREE.Vector3, count: number): void
   update(dt: number, elapsed: number): void
   dispose(): void
 }
@@ -370,11 +398,21 @@ export function createBursts(rng: Rng, map: THREE.Texture): Bursts {
   const solidPool = createPool(rng, map, SOLID_MAX, false)
   const origin = new THREE.Vector3()
   const front = new THREE.Vector3()
+  const boost: Boost = { amount: 1, speed: 1, size: 1 }
+  const one: Boost = { amount: 1, speed: 1, size: 1 }
+  const fever: { -readonly [K in keyof Layer]: Layer[K] } = { ...FEVER }
 
   return {
     objects: [solidPool.points, glowPool.points],
 
-    emit(id, center) {
+    emit(id, center, count) {
+      // 1回目 0 〜 ESCALATE_UNTIL 回目 1
+      const steps = Number.isFinite(count) ? Math.max(1, count) : 1
+      const level = Math.min(1, (steps - 1) / (ESCALATE_UNTIL - 1))
+      boost.amount = 1 + (ESCALATE_MAX.amount - 1) * level
+      boost.speed = 1 + (ESCALATE_MAX.speed - 1) * level
+      boost.size = 1 + (ESCALATE_MAX.size - 1) * level
+
       // 正面 = 部屋の中央の向き（水平）
       front.subVectors(ROOM_CENTER, center).setY(0)
       if (front.lengthSq() > 1e-6) front.normalize()
@@ -382,7 +420,13 @@ export function createBursts(rng: Rng, map: THREE.Texture): Bursts {
         origin.copy(center)
         if (layer.anchor === 'top') origin.y = center.y * TOP_FROM_CENTER
         else if (layer.anchor === 'floor') origin.y = FLOOR_Y
-        ;(layer.glow ? glowPool : solidPool).spawn(origin, front, layer)
+        ;(layer.glow ? glowPool : solidPool).spawn(origin, front, layer, boost)
+      }
+
+      if (steps >= FEVER_FROM) {
+        const t = Math.min(1, (steps - FEVER_FROM) / Math.max(1, ESCALATE_UNTIL - FEVER_FROM))
+        fever.amount = Math.round(FEVER_AMOUNT[0] + (FEVER_AMOUNT[1] - FEVER_AMOUNT[0]) * t)
+        glowPool.spawn(origin.copy(center), front, fever, one)
       }
     },
 

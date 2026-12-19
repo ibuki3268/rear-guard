@@ -98,7 +98,7 @@ export function createEffects(options: EffectsOptions): Effects {
       sound.playTouch(id, count)
     })
     if (particlesOn) {
-      safely('burst', () => bursts.emit(id, origin.copy(locate?.(id) ?? FALLBACK_ORIGIN)))
+      safely('burst', () => bursts.emit(id, origin.copy(locate?.(id) ?? FALLBACK_ORIGIN), count))
     }
   })
 

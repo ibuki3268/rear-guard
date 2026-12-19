@@ -1,4 +1,5 @@
 // エフェクトのまとめ役。イベントを聞いて、音と粒子を同時に出す（粒子は展示物ごとに違う：bursts.ts）。
+// 館内放送（broadcast）の前にはチャイムを鳴らす（chime.ts）。
 // Three.js の世界側（React の外）で動く。展示物は直接参照せず、exhibit:touched だけを見る。
 //
 // main.tsx からの使い方:
@@ -9,6 +10,7 @@ import type { ExhibitId, GameEventBus, Rng } from '../contracts'
 import { type Ambient, createAmbient } from './ambient'
 import { createSound } from './audio'
 import { createBursts } from './bursts'
+import { type Chime, createChime } from './chime'
 import { createBeamMotes, createDust, createSoftDotTexture } from './particles'
 
 export interface EffectsOptions {
@@ -61,11 +63,17 @@ export function createEffects(options: EffectsOptions): Effects {
   // 環境音は作る時刻（最初に触った時）も、乱数を使う回数（鳴らす予約の数）も実時間で変わる。
   // 粒子や触った音の乱数の並びを乱さないよう、ここで決まった時点で専用の乱数を分けておく
   const ambientRng = forkRng(rng)
+  // チャイムも、作る時刻と鳴らす回数（放送の数）が実時間で変わるので専用の乱数にする
+  const chimeRng = forkRng(rng)
   let particlesOn = options.particles ?? true
   let ambientOn = options.ambient ?? true
   let disposed = false
   /** 環境音。ブラウザは操作前に音を出させないので、最初に触って音が解禁されてから作る */
   let ambient: Ambient | null = null
+  /** チャイム。音が解禁されてから、最初の放送のときに作る */
+  let chime: Chime | null = null
+  /** 今の怒り段階。チャイムの鳴らし方を変える */
+  let anger = 0
 
   const dotTexture = createSoftDotTexture()
   const dust = createDust(rng, dotTexture)
@@ -100,6 +108,25 @@ export function createEffects(options: EffectsOptions): Effects {
     if (particlesOn) {
       safely('burst', () => bursts.emit(id, origin.copy(locate?.(id) ?? FALLBACK_ORIGIN), count))
     }
+  })
+
+  const offBroadcast = events.on('broadcast', () => {
+    safely('chime', () => {
+      // 触った処理の中で届くことが多いので、ここでも音を解禁しておく（結果の放送は非同期なので解禁済みのはず）
+      sound.unlock()
+      if (!chime) {
+        const out = sound.output()
+        if (!out) return
+        chime = createChime(out, chimeRng)
+      }
+      chime.play(anger)
+    })
+  })
+  const offAnger = events.on('anger:changed', ({ level }) => {
+    anger = level
+  })
+  const offMode = events.on('mode:changed', ({ to }) => {
+    if (to === 'attract') anger = 0
   })
 
   // 描画ループを止めないよう、update のエラーは握って1回だけ出す
@@ -156,6 +183,9 @@ export function createEffects(options: EffectsOptions): Effects {
       if (disposed) return
       disposed = true
       offTouched()
+      offBroadcast()
+      offAnger()
+      offMode()
       parent.remove(dust.object, motes.object, ...bursts.objects)
       dust.dispose()
       motes.dispose()
@@ -163,6 +193,8 @@ export function createEffects(options: EffectsOptions): Effects {
       dotTexture.dispose()
       ambient?.dispose()
       ambient = null
+      chime?.dispose()
+      chime = null
       sound.dispose()
     },
   }

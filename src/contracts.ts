@@ -6,6 +6,7 @@ import type { EventBus } from './events'
 
 /** 画面の状態。ATTRACT（呼び込み）→ PLAY → RESULT（プレート）→ ATTRACT */
 export type Mode = 'attract' | 'play' | 'result'
+export type SessionType = 'gallery' | 'escape'
 
 /** 展示物の識別子。API の tag（/api/v1/lines?tag=vase）と同じ文字列を使う */
 export type ExhibitId = 'vase' | 'statue' | 'aquarium' | 'painting' | 'dino'
@@ -32,6 +33,18 @@ export interface GameEvents {
   'anger:changed': { level: number; at: number }
   /** 館内放送を出す */
   broadcast: { text: string; at: number }
+  /** 脱出モードの進行・終了 */
+  'escape:changed': {
+    status: 'playing' | 'escaped' | 'bad-end'
+    step: number
+    mistakes: number
+    activeId: ExhibitId | null
+    clickCount: number
+    playerName: string
+    notice: string | null
+  }
+  /** 像の説明札から手掛かり一覧を開く */
+  'clues:open': { open: true }
 }
 
 export type GameEventBus = EventBus<GameEvents>
@@ -51,6 +64,8 @@ export interface Exhibit {
   readonly object: Object3D
   /** クリック判定の対象（Raycaster に渡す） */
   readonly hitTargets: readonly Object3D[]
+  /** 説明札など、展示物への接触と区別して操作する領域 */
+  readonly infoTargets?: readonly Object3D[]
   /** 毎フレーム呼ばれる。dt は前フレームからの秒、elapsed は開始からの秒 */
   update(dt: number, elapsed: number): void
   /** 触られたときの反応。count は通算回数（1始まり） */

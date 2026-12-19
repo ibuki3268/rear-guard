@@ -113,6 +113,26 @@
   transition: background-color 160ms ease, transform 160ms ease;
 }
 
+.title-actions {
+  display: grid;
+  width: min(100%, 300px);
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.title-actions .title-start {
+  width: 100%;
+  margin-top: 0;
+}
+
+.title-start-secondary {
+  background: #4b3726;
+}
+
+.title-start-secondary:hover {
+  background: #63472f;
+}
+
 .title-start:hover {
   transform: translateY(-2px);
   background: #a33227;

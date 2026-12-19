@@ -17,7 +17,12 @@ export interface PointerPosition {
 export interface CameraRig {
   setMode(mode: Mode): void
   /** point を見に寄り、holdSec 秒後に戻る */
-  focus(point: THREE.Vector3, holdSec?: number): void
+  focus(point: THREE.Vector3, holdSec?: number, onReturn?: () => void): void
+  /** 展示からカメラが戻り始める */
+  releaseFocus(): void
+  /** 開いた扉へ進み、完了時に通知する */
+  leaveRoom(onComplete: () => void): void
+  reset(): void
   /** strength は 0〜1 目安。重ねると強くなる */
   shake(strength: number): void
   update(dt: number, elapsed: number, pointer: PointerPosition): void
@@ -51,6 +56,13 @@ export function createCameraRig(
   const focusQuat = new THREE.Quaternion()
   let focusLeft = 0
   let focusBlend = 0
+  let onFocusReturn: (() => void) | undefined
+  let leaving = false
+  let leaveProgress = 0
+  const leaveStart = new THREE.Vector3()
+  let onLeaveComplete: (() => void) | undefined
+  const leaveEnd = new THREE.Vector3(0, 1.6, -7.2)
+  const leaveLook = new THREE.Vector3(0, 1.5, -9)
 
   let shakeAmount = 0
 
@@ -69,7 +81,8 @@ export function createCameraRig(
       mode = next
     },
 
-    focus(point, holdSec = 1.2) {
+    focus(point, holdSec = 1.2, onReturn) {
+      if (leaving) return
       focusTarget.copy(point)
       // 今の立ち位置の方向から、水平に FOCUS_DISTANCE 離れた所へ寄る
       const dir = new THREE.Vector3().subVectors(camera.position, point).setY(0)
@@ -80,6 +93,41 @@ export function createCameraRig(
       lookMatrix.lookAt(focusPos, focusTarget, up)
       focusQuat.setFromRotationMatrix(lookMatrix)
       focusLeft = holdSec
+      onFocusReturn = onReturn
+    },
+
+    releaseFocus() {
+      if (focusLeft <= 0) return
+      focusLeft = 0
+      const callback = onFocusReturn
+      onFocusReturn = undefined
+      callback?.()
+    },
+
+    leaveRoom(onComplete) {
+      if (leaving) return
+      leaving = true
+      leaveProgress = 0
+      leaveStart.copy(camera.position)
+      focusLeft = 0
+      onFocusReturn = undefined
+      onLeaveComplete = onComplete
+    },
+
+    reset() {
+      focusLeft = 0
+      focusBlend = 0
+      onFocusReturn = undefined
+      leaving = false
+      leaveProgress = 0
+      onLeaveComplete = undefined
+      shakeAmount = 0
+      cur.yaw = 0
+      cur.pitch = 0
+      cur.x = 0
+      cur.z = 0
+      camera.position.copy(HOME)
+      camera.quaternion.identity()
     },
 
     shake(strength) {
@@ -87,6 +135,19 @@ export function createCameraRig(
     },
 
     update(dt, elapsed, pointer) {
+      if (leaving) {
+        leaveProgress = Math.min(1, leaveProgress + dt / 2.6)
+        const eased = leaveProgress * leaveProgress * (3 - 2 * leaveProgress)
+        camera.position.lerpVectors(leaveStart, leaveEnd, eased)
+        camera.lookAt(leaveLook)
+        if (leaveProgress >= 1) {
+          const callback = onLeaveComplete
+          onLeaveComplete = undefined
+          callback?.()
+        }
+        return
+      }
+
       let yaw: number
       let pitch: number
       let x: number
@@ -122,7 +183,14 @@ export function createCameraRig(
       baseQuat.setFromEuler(euler)
       basePos.set(HOME.x + cur.x, HOME.y, HOME.z + cur.z)
 
-      focusLeft = Math.max(0, focusLeft - dt)
+      if (focusLeft > 0) {
+        focusLeft = Math.max(0, focusLeft - dt)
+        if (focusLeft === 0) {
+          const callback = onFocusReturn
+          onFocusReturn = undefined
+          callback?.()
+        }
+      }
       const fa = 1 - Math.exp(-dt / FOCUS_TAU)
       focusBlend = approach(focusBlend, focusLeft > 0 ? 1 : 0, fa)
 

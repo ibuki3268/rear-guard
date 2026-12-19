@@ -234,10 +234,19 @@ export function createMarbleBustExhibit(
   const pedestal = new THREE.Group()
   pedestal.name = 'marble-bust-pedestal'
   root.add(pedestal)
-  const box = (w: number, h: number, d: number, r: number, mat: THREE.Material, y: number, z = 0) => {
+  const box = (
+    w: number,
+    h: number,
+    d: number,
+    r: number,
+    mat: THREE.Material,
+    y: number,
+    z = 0,
+  ): THREE.Mesh => {
     const m = new THREE.Mesh(track(new RoundedBoxGeometry(w, h, d, 2, r)), mat)
     m.position.set(0, y, z)
     pedestal.add(m)
+    return m
   }
   box(0.95, 0.12, 0.95, 0.03, pedestalMat, 0.06)
   box(0.82, 0.06, 0.82, 0.02, pedestalMat, 0.15)
@@ -245,7 +254,7 @@ export function createMarbleBustExhibit(
   box(0.78, 0.06, 0.78, 0.02, pedestalMat, 1.04)
   box(0.73, 0.025, 0.73, 0.008, goldMat, 0.99)
   box(0.9, 0.1, 0.9, 0.03, pedestalMat, PEDESTAL_TOP - 0.05)
-  box(0.5, 0.62, 0.02, 0.008, panelMat, 0.58, 0.35)
+  const infoPanel = box(0.5, 0.62, 0.02, 0.008, panelMat, 0.58, 0.35)
   const plate = new THREE.Mesh(track(new THREE.PlaneGeometry(0.46, 0.13)), plateMat)
   plate.position.set(0, 0.79, 0.362)
   pedestal.add(plate)
@@ -737,6 +746,7 @@ export function createMarbleBustExhibit(
     object: root,
     // 粒子は判定が広すぎるので含めない。砕けた片は読み込み後に足す
     hitTargets,
+    infoTargets: [infoPanel, plate],
 
     touch(count) {
       angerTarget = THREE.MathUtils.clamp((count - 1) / (MAX_ANGER_AT - 1), 0, 1)

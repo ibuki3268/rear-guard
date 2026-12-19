@@ -286,7 +286,7 @@ function createBrownNoiseLoop(ctx: AudioContext, rng: Rng, sec: number): AudioBu
 }
 
 /** 反響の素（インパルス応答）。だんだん小さくなるノイズを左右別々に作ると、広い部屋の響きになる */
-function createImpulse(ctx: AudioContext, rng: Rng, sec: number): AudioBuffer {
+export function createImpulse(ctx: AudioContext, rng: Rng, sec: number): AudioBuffer {
   const length = Math.floor(ctx.sampleRate * sec)
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate)
   for (let ch = 0; ch < 2; ch++) {

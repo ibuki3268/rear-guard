@@ -92,7 +92,8 @@ export function loadConfig(search: string): Readonly<Config> {
         continue
       }
       // 0 以下だと毎フレーム無操作扱いになり、PLAY が即リセットされる
-      if (key === 'idleReset' && value <= 0) {
+      // apiTimeout も 0 以下だと通信が始まる前に打ち切られ、常にフォールバックになる
+      if ((key === 'idleReset' || key === 'apiTimeout') && value <= 0) {
         console.warn(`[config] ${key}=${raw} は 0 以下のため無視`)
         continue
       }

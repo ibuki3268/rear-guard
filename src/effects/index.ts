@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import type { ExhibitId, GameEventBus, Rng } from '../contracts'
 import { createSound } from './audio'
-import { createBurst, createDust, createSoftDotTexture } from './particles'
+import { createBeamMotes, createBurst, createDust, createSoftDotTexture } from './particles'
 
 export interface EffectsOptions {
   /** 粒子を足す先（通常は scene） */
@@ -58,12 +58,14 @@ export function createEffects(options: EffectsOptions): Effects {
   const dotTexture = createSoftDotTexture()
   const dust = createDust(rng, dotTexture)
   const burst = createBurst(rng, dotTexture)
+  const motes = createBeamMotes(rng, dotTexture)
   const sound = createSound({ rng })
-  parent.add(dust.object, burst.object)
+  parent.add(dust.object, motes.object, burst.object)
   applyParticlesVisible()
 
   function applyParticlesVisible(): void {
     dust.object.visible = particlesOn
+    motes.object.visible = particlesOn
     burst.object.visible = particlesOn
   }
 
@@ -96,7 +98,8 @@ export function createEffects(options: EffectsOptions): Effects {
       if (disposed || !particlesOn) return
       try {
         dust.update(dt, elapsed)
-        burst.update(dt)
+        motes.update(dt, elapsed)
+        burst.update(dt, elapsed)
       } catch (error) {
         if (!updateFailed) {
           updateFailed = true
@@ -114,8 +117,9 @@ export function createEffects(options: EffectsOptions): Effects {
       if (disposed) return
       disposed = true
       offTouched()
-      parent.remove(dust.object, burst.object)
+      parent.remove(dust.object, motes.object, burst.object)
       dust.dispose()
+      motes.dispose()
       burst.dispose()
       dotTexture.dispose()
       sound.dispose()

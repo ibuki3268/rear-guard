@@ -57,6 +57,9 @@ function forkRng(rng: Rng): Rng {
 export function createEffects(options: EffectsOptions): Effects {
   const { parent, events, locate } = options
   const rng = forkRng(options.rng)
+  // 環境音は作る時刻（最初に触った時）も、乱数を使う回数（鳴らす予約の数）も実時間で変わる。
+  // 粒子や触った音の乱数の並びを乱さないよう、ここで決まった時点で専用の乱数を分けておく
+  const ambientRng = forkRng(rng)
   let particlesOn = options.particles ?? true
   let ambientOn = options.ambient ?? true
   let disposed = false
@@ -107,7 +110,7 @@ export function createEffects(options: EffectsOptions): Effects {
       const out = sound.output()
       if (!out) return
       // 作った直後はじわっと大きくなる（ambient.ts の FADE_IN_SEC）
-      ambient = createAmbient(out, rng)
+      ambient = createAmbient(out, ambientRng)
     }
     ambient.update()
   }

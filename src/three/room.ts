@@ -9,6 +9,7 @@ import { createChandelier } from './chandelier'
 import { createInterior, type WallOpening } from './interior'
 import { createLamps } from './lamps'
 import { createLighting, type SpotPlacement, type WindowOpening } from './lighting'
+import { createWoodMaterial, disposeWoodMaterial, WOOD_TILE } from './woodTextures'
 import {
   COFFER_TILE,
   createCarpetTexture,
@@ -156,6 +157,16 @@ export function createRoom(): Room {
     transom: glow(0xffe2b0, 0.8),
   }
 
+  // 木目（Poly Haven の素材、woodTextures.ts）
+  const wood = {
+    // 柱の胴（円柱。UV は横が一周 ≒ 1.8m、縦が高さ ≒ 3.9m）：縦の木目
+    pillar: createWoodMaterial({ kind: 'table', repeat: [1.2, 2.6], tint: new THREE.Color(1.3, 1.1, 1.0) }),
+    // 窓と扉のアーチ枠（押し出し形。UV が実寸 m）
+    frame: createWoodMaterial({ kind: 'table', repeat: [1 / WOOD_TILE.table, 1 / WOOD_TILE.table], tint: 0xd8a890 }),
+    // 扉の板（幅 0.93m × 高さ 2.4m の箱）
+    door: createWoodMaterial({ kind: 'table', repeat: [0.6, 1.6], tint: 0xa87a64 }),
+  }
+
   const mesh = (
     parent: THREE.Object3D,
     geometry: THREE.BufferGeometry,
@@ -220,7 +231,7 @@ export function createRoom(): Room {
     parent.add(g)
 
     mesh(g, new THREE.ShapeGeometry(archShape(w, rectH), 32), mat.windowGlass, 0, 0, 0.015)
-    mesh(g, archFrame(w, rectH, 0.14, 0.1), mat.mahogany, 0, 0, 0)
+    mesh(g, archFrame(w, rectH, 0.14, 0.1), wood.frame, 0, 0, 0)
     // 桟（縦1・横2）
     const top = rectH + w / 2
     mesh(g, new THREE.BoxGeometry(0.045, top, 0.05), mat.woodDark, 0, top / 2, 0.04)
@@ -236,10 +247,10 @@ export function createRoom(): Room {
     const w = DOOR.width
     const rectH = DOOR.rectH
     const g = walls.back
-    mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), mat.mahogany, 0, 0, 0)
+    mesh(g, archFrame(w, rectH, DOOR.frame, 0.14), wood.frame, 0, 0, 0)
     for (const side of [-1, 1]) {
       const lx = side * (w / 4)
-      mesh(g, rbox(w / 2 - 0.02, rectH - 0.02, 0.07), mat.woodDark, lx, rectH / 2, 0.05)
+      mesh(g, rbox(w / 2 - 0.02, rectH - 0.02, 0.07), wood.door, lx, rectH / 2, 0.05)
       for (const py of [0.7, 1.7]) {
         mesh(g, rbox(w / 2 - 0.34, 0.8, 0.03, 0.01), mat.wainscot, lx, py, 0.095)
       }
@@ -265,7 +276,7 @@ export function createRoom(): Room {
       [rbox(0.78, plinthH, 0.78), mat.gilt, plinthH / 2],
       [new THREE.CylinderGeometry(0.34, 0.4, baseH, 48), mat.mahogany, plinthH + baseH / 2],
       // わずかに上すぼまり（エンタシス風）
-      [new THREE.CylinderGeometry(0.27, 0.3, shaftH, 48), mat.mahogany, shaftBottom + shaftH / 2],
+      [new THREE.CylinderGeometry(0.27, 0.3, shaftH, 48), wood.pillar, shaftBottom + shaftH / 2],
       [new THREE.CylinderGeometry(0.4, 0.28, capitalH, 48), mat.mahogany, capitalBottom + capitalH / 2],
       [rbox(0.82, abacusH, 0.82), mat.gilt, beamBottom - abacusH / 2],
     ]
@@ -368,6 +379,7 @@ export function createRoom(): Room {
       })
       for (const g of geometries) g.dispose()
       for (const m of Object.values(mat)) m.dispose()
+      for (const m of Object.values(wood)) disposeWoodMaterial(m)
       floorTexture.dispose()
       cofferTexture.dispose()
       carpetTexture.dispose()

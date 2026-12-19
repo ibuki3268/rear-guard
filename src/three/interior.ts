@@ -7,14 +7,8 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import {
-  createGlowTexture,
-  createUpperPanelTexture,
-  createWoodGrainTexture,
-  createWoodPanelTexture,
-  UPPER_PANEL_TILE,
-  WOOD_PANEL_TILE,
-} from './textures'
+import { createGlowTexture, createUpperPanelTexture, UPPER_PANEL_TILE } from './textures'
+import { createWoodMaterial, disposeWoodMaterial, WOOD_TILE } from './woodTextures'
 
 /** 壁の開口（窓・扉）。壁のローカル座標（原点は壁の中央下端、+x が壁に沿う向き） */
 export interface WallOpening {
@@ -40,7 +34,14 @@ export interface WallSpec {
 // ---- 寸法（m） -----------------------------------------------------------------
 
 /** 木の腰壁の上端（格子パネル2段分） */
-const WAINSCOT_TOP = WOOD_PANEL_TILE.height * 2
+/**
+ * 腰壁の板張りの木目1枚を貼る大きさ。素材の実寸（1.4m）のままだと鏡板が細かすぎるので 1.5 倍に。
+ * 鏡板は1枚に 6 段あるので、1段 0.35m
+ */
+const PANEL_SIZE = WOOD_TILE.panel * 1.5
+const PANEL_TILE = { width: PANEL_SIZE, height: PANEL_SIZE } as const
+/** 腰壁の上端。鏡板 8 段分で、段の切れ目にそろえる */
+const WAINSCOT_TOP = (PANEL_SIZE / 6) * 8
 /** 腰壁の上の手すりの高さ */
 const RAIL_H = 0.08
 /** 飾りパネルの帯の下端と上端 */
@@ -70,15 +71,21 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
   const geometries: THREE.BufferGeometry[] = []
   const textures: THREE.Texture[] = []
 
-  const panelTexture = createWoodPanelTexture()
-  const grainTexture = createWoodGrainTexture()
   const upperTexture = createUpperPanelTexture()
   const glowTexture = createGlowTexture()
-  textures.push(panelTexture, grainTexture, upperTexture, glowTexture)
+  textures.push(upperTexture, glowTexture)
+
+  // 木目（Poly Haven の素材）。UV は、腰壁は実寸÷1.4m、箱は面ごとに 0〜1
+  const wood = {
+    // 腰壁の板張り
+    panel: createWoodMaterial({ kind: 'panel', repeat: [1, 1], tint: new THREE.Color(1.5, 1.35, 1.25) }),
+    // 付け柱（幅 0.3m × 高さ 4.3m の箱）：縦の木目
+    pilaster: createWoodMaterial({ kind: 'table', repeat: [0.2, 2.8], tint: 0xd8a890 }),
+    // 手すり・蛇腹（横に長い箱）：木目を横向きに
+    trim: createWoodMaterial({ kind: 'table', repeat: [0.12, 6], sideways: true, tint: 0xc89078, normalScale: 0.5 }),
+  }
 
   const mat = {
-    panel: new THREE.MeshStandardMaterial({ map: panelTexture, roughness: 0.55 }),
-    wood: new THREE.MeshStandardMaterial({ map: grainTexture, roughness: 0.5 }),
     relief: new THREE.MeshStandardMaterial({
       map: upperTexture,
       bumpMap: upperTexture,
@@ -158,7 +165,7 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
     const rails: THREE.BufferGeometry[] = []
 
     for (const [a, b] of free) {
-      panels.push(tiledPlane(a, b, 0, WAINSCOT_TOP, 0.02, WOOD_PANEL_TILE))
+      panels.push(tiledPlane(a, b, 0, WAINSCOT_TOP, 0.02, PANEL_TILE))
       reliefs.push(tiledPlane(a, b, RELIEF_BOTTOM, RELIEF_TOP, 0.012, UPPER_PANEL_TILE))
       rails.push(box(a, b, WAINSCOT_TOP, WAINSCOT_TOP + RAIL_H, 0.07))
     }
@@ -167,16 +174,16 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
       const a = o.center - o.half
       const b = o.center + o.half
       const low = Math.min(o.bottom, WAINSCOT_TOP)
-      if (low > 0.1) panels.push(tiledPlane(a, b, 0, low, 0.02, WOOD_PANEL_TILE))
+      if (low > 0.1) panels.push(tiledPlane(a, b, 0, low, 0.02, PANEL_TILE))
       const reliefFrom = Math.max(o.top + 0.04, RELIEF_BOTTOM)
       if (RELIEF_TOP - reliefFrom > 0.12) reliefs.push(tiledPlane(a, b, reliefFrom, RELIEF_TOP, 0.012, UPPER_PANEL_TILE))
     }
 
-    addMerged(group, panels, mat.panel)
+    addMerged(group, panels, wood.panel)
     addMerged(group, reliefs, mat.relief)
-    addMerged(group, rails, mat.wood)
+    addMerged(group, rails, wood.trim)
     // 蛇腹：浮き彫りの上を壁いっぱいに
-    addMerged(group, [box(-half, half, RELIEF_TOP, RELIEF_TOP + CORNICE_H, 0.12)], mat.wood)
+    addMerged(group, [box(-half, half, RELIEF_TOP, RELIEF_TOP + CORNICE_H, 0.12)], wood.trim)
 
     // 付け柱：開口の両脇と壁の端に置き、間を PILASTER_GAP 以下で埋める
     const pilasterX: number[] = []
@@ -187,7 +194,7 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
       const n = Math.max(1, Math.ceil((to - from) / PILASTER_GAP))
       for (let i = 0; i <= n; i++) pilasterX.push(from + ((to - from) * i) / n)
     }
-    const pilasters = new THREE.InstancedMesh(pilasterGeometry, mat.wood, pilasterX.length)
+    const pilasters = new THREE.InstancedMesh(pilasterGeometry, wood.pilaster, pilasterX.length)
     const m4 = new THREE.Matrix4()
     pilasterX.forEach((x, i) => pilasters.setMatrixAt(i, m4.makeTranslation(x, RELIEF_TOP / 2, 0.02 + PILASTER_D / 2)))
     pilasters.name = 'pilasters'
@@ -303,6 +310,7 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
       for (const g of geometries) g.dispose()
       for (const t of textures) t.dispose()
       for (const m of Object.values(mat)) m.dispose()
+      for (const m of Object.values(wood)) disposeWoodMaterial(m)
     },
   }
 }

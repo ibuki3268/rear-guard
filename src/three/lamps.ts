@@ -2,6 +2,7 @@
 // 暗い部屋の中で、ランプのまわりだけが暖かく明るい「光だまり」を作る。
 // 光源はランプ1台に点光源1つ（影なし）。台数を増やすと重くなるので、置き場所は room.ts で絞る。
 import * as THREE from 'three'
+import { createWoodMaterial, disposeWoodMaterial } from './woodTextures'
 
 /** 点光源の強さ（カンデラ）・届く距離・色 */
 const LIGHT_INTENSITY = 4.5
@@ -24,7 +25,6 @@ export function createLamps(positions: readonly (readonly [number, number])[]): 
   const n = positions.length
 
   const mat = {
-    table: new THREE.MeshStandardMaterial({ color: 0x2e160c, roughness: 0.45 }),
     gilt: new THREE.MeshStandardMaterial({ color: 0xb08a3e, roughness: 0.32, metalness: 0.55 }),
     // 傘は内側から光っている
     shade: new THREE.MeshStandardMaterial({
@@ -35,6 +35,9 @@ export function createLamps(positions: readonly (readonly [number, number])[]): 
       side: THREE.DoubleSide,
     }),
   }
+
+  // 台は基本の木目（Poly Haven の素材）を暗めに
+  const tableWood = createWoodMaterial({ kind: 'table', repeat: [0.4, 0.5], tint: 0xb08068 })
 
   // ---- 形（全部のランプで共有し、部品ごとにまとめて描く） ----
   const tableTop = new THREE.BoxGeometry(TABLE.width, 0.05, TABLE.width)
@@ -84,8 +87,8 @@ export function createLamps(positions: readonly (readonly [number, number])[]): 
 
   const geometries = [tableTop, tableBody, urn, shade]
   const parts: [THREE.BufferGeometry, THREE.Material][] = [
-    [tableTop, mat.table],
-    [tableBody, mat.table],
+    [tableTop, tableWood],
+    [tableBody, tableWood],
     [urn, mat.gilt],
     [shade, mat.shade],
   ]
@@ -108,6 +111,7 @@ export function createLamps(positions: readonly (readonly [number, number])[]): 
     dispose() {
       for (const g of geometries) g.dispose()
       for (const m of Object.values(mat)) m.dispose()
+      disposeWoodMaterial(tableWood)
     },
   }
 }

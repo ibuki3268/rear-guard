@@ -1,4 +1,4 @@
-// 内装のテクスチャ（手続き生成）。外部の画像は使わず、Canvas に描く。
+// 内装のテクスチャ（手続き生成）。Canvas に描く。木目だけは Poly Haven の写真素材（woodTextures.ts）。
 // 参考にした内装：クラシックなホテルのラウンジ（濃いマホガニーの板張りに金の縁取り、金の額縁の飾りパネル、
 // 暗い木と金の格天井、部屋いっぱいの深紅のカーペット）。
 // 乱数は固定の種から作る（Math.random を使わない）。毎回同じ模様になる。
@@ -63,73 +63,6 @@ function woodGrain(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     }
     ctx.stroke()
   }
-}
-
-// ---- 木の格子パネル（腰壁） ------------------------------------------------------------
-
-/** 腰壁の1単位の大きさ m。テクスチャ1枚がこの範囲を表す */
-export const WOOD_PANEL_TILE = { width: 1.2, height: 1.45 } as const
-
-/** 2列×2段の四角いマホガニーの板。板ごとに色味が少し違い、溝と面取りの陰影、金の細い縁取りがある */
-export function createWoodPanelTexture(): THREE.CanvasTexture {
-  const w = 512
-  const h = 620
-  const [c, ctx] = canvas(w, h)
-  const rand = seeded(11)
-  ctx.fillStyle = '#3a1c10'
-  ctx.fillRect(0, 0, w, h)
-
-  const cols = 2
-  const rows = 2
-  const gap = 10
-  const cw = w / cols
-  const rh = h / rows
-  for (let r = 0; r < rows; r++) {
-    for (let col = 0; col < cols; col++) {
-      const x = col * cw + gap / 2
-      const y = r * rh + gap / 2
-      const pw = cw - gap
-      const ph = rh - gap
-      // 板ごとの色むら
-      const tone = 0.88 + rand() * 0.24
-      ctx.fillStyle = `rgb(${Math.round(104 * tone)}, ${Math.round(50 * tone)}, ${Math.round(28 * tone)})`
-      ctx.fillRect(x, y, pw, ph)
-      woodGrain(ctx, x, y, pw, ph, rand)
-      // 面取り：上と左は明るく、下と右は暗く
-      ctx.fillStyle = 'rgba(255, 220, 180, 0.18)'
-      ctx.fillRect(x, y, pw, 3)
-      ctx.fillRect(x, y, 3, ph)
-      ctx.fillStyle = 'rgba(30, 12, 4, 0.35)'
-      ctx.fillRect(x, y + ph - 3, pw, 3)
-      ctx.fillRect(x + pw - 3, y, 3, ph)
-      // 金の細い縁取り（内側の額縁）
-      ctx.strokeStyle = 'rgba(196, 150, 70, 0.75)'
-      ctx.lineWidth = 2.5
-      ctx.strokeRect(x + 22, y + 22, pw - 44, ph - 44)
-      ctx.strokeStyle = 'rgba(30, 12, 4, 0.5)'
-      ctx.lineWidth = 1.5
-      ctx.strokeRect(x + 25, y + 25, pw - 50, ph - 50)
-    }
-  }
-  // 板の間の溝
-  ctx.fillStyle = 'rgba(25, 10, 3, 0.85)'
-  for (let col = 0; col <= cols; col++) ctx.fillRect(col * cw - gap / 4, 0, gap / 2, h)
-  for (let r = 0; r <= rows; r++) ctx.fillRect(0, r * rh - gap / 4, w, gap / 2)
-  grain(ctx, w, h, 10, rand)
-  return toTexture(c)
-}
-
-/** 付け柱・蛇腹・手すりに使う、縦の木目 */
-export function createWoodGrainTexture(): THREE.CanvasTexture {
-  const w = 256
-  const h = 1024
-  const [c, ctx] = canvas(w, h)
-  const rand = seeded(23)
-  ctx.fillStyle = '#5a2c18'
-  ctx.fillRect(0, 0, w, h)
-  woodGrain(ctx, 0, 0, w, h, rand)
-  grain(ctx, w, h, 8, rand)
-  return toTexture(c)
 }
 
 // ---- 金の額縁の飾りパネル（壁の上部） ---------------------------------------------------

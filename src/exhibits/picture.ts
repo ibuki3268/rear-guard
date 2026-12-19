@@ -19,10 +19,10 @@ type TrackFn = <T extends { dispose: () => void }>(item: T) => T;
 const CW = 2.52; // キャンバス内寸 幅
 const CH = 1.76; // キャンバス内寸 高さ
 const WATERLINE_Y = -0.34; // 海面のローカルY
-const WATER_HEIGHT = WATERLINE_Y - -CH * 0.5; // 前景海面の高さ (0.54)
+const WATER_HEIGHT = WATERLINE_Y + CH * 0.5; // 前景海面の高さ (0.54)
 const FRAME_THICK = 0.17; // 額縁の幅
 const FRAME_DEPTH = 0.36; // シャドーボックスの総奥行（z: -0.22 ～ +0.14）
-const BACK_Z = -0.22; // 背景画の位置
+const BACK_Z = -0.22; // 額縁背面基準（裏板前面もここ）
 const WATER_Z = 0.02; // 前景海面の位置
 
 function createSeededRandom(seed: number): () => number {
@@ -760,7 +760,7 @@ export function createPaintingExhibit(options: PaintingOptions = {}): PaintingEx
   const outerW = CW + FRAME_THICK * 2;
   const outerH = CH + FRAME_THICK * 2;
 
-  // 背板（裏面から見ても閉じた仕上げ）
+  // 背板（木枠背面に密着・前面が BACK_Z = -0.22）
   const backBoard = new THREE.Mesh(
     track(new THREE.BoxGeometry(outerW - 0.02, outerH - 0.02, 0.04)),
     backMat
@@ -840,21 +840,21 @@ export function createPaintingExhibit(options: PaintingOptions = {}): PaintingEx
     track(new THREE.PlaneGeometry(CW + 0.02, CH + 0.02)),
     auraRimMat
   );
-  auraGlow.position.z = -0.19;
+  auraGlow.position.z = BACK_Z + 0.024;
   frameShakeGroup.add(auraGlow);
 
-  // --- 背景レイヤー（晴天 ↔ 嵐のクロスフェード） ---
+  // --- 背景レイヤー（裏板から 0.01 手前に出して Z-ファイティングを防止） ---
   const calmBg = new THREE.Mesh(track(new THREE.PlaneGeometry(CW, CH)), calmBackdropMat);
-  calmBg.position.z = BACK_Z;
+  calmBg.position.z = BACK_Z + 0.01;
   frameShakeGroup.add(calmBg);
 
   const stormBg = new THREE.Mesh(track(new THREE.PlaneGeometry(CW, CH)), stormBackdropMat);
-  stormBg.position.z = BACK_Z + 0.008;
+  stormBg.position.z = BACK_Z + 0.018;
   frameShakeGroup.add(stormBg);
 
   // 怪しく浮かび上がる魔法陣
   const runeMesh = new THREE.Mesh(track(new THREE.PlaneGeometry(1.42, 1.42)), runeMat);
-  runeMesh.position.set(0, 0.02, BACK_Z + 0.025);
+  runeMesh.position.set(0, 0.02, BACK_Z + 0.032);
   frameShakeGroup.add(runeMesh);
 
   // --- 雲レイヤー（穏やかに流れる → 嵐で暗く渦巻く） ---
@@ -953,9 +953,9 @@ export function createPaintingExhibit(options: PaintingOptions = {}): PaintingEx
 
   const houseWinGeo = track(new THREE.PlaneGeometry(0.04, 0.042));
   const win1 = new THREE.Mesh(houseWinGeo, windowMat);
-  win1.position.set(-0.042, 0.062, 0.056);
+  win1.position.set(-0.042, 0.062, 0.058);
   const win2 = new THREE.Mesh(houseWinGeo, windowMat);
-  win2.position.set(0.042, 0.062, 0.056);
+  win2.position.set(0.042, 0.062, 0.058);
   cottage.add(win1, win2);
   islandGroup.add(cottage);
 

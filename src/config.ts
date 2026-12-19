@@ -1,5 +1,6 @@
 // 設定の集約。既定値をここに置き、URLクエリで上書きできる。
 // 例: http://localhost:5173/?exposure=1.6&yaw=30&degrade=particles,shadows&seed=42&debug=1
+// debug=2 は展示品を1点ずつ見る確認用ビューア（src/debug/viewer.ts）に切り替わる
 
 export type DegradeStep = 'postprocess' | 'shadows' | 'particles' | 'resolution'
 
@@ -29,7 +30,10 @@ export interface Config {
   apiTimeoutMs: number
   /** 乱数の種。null なら起動時刻から決める */
   seed: number | null
+  /** 開発用ボタンを出す（debugLevel >= 1） */
   debug: boolean
+  /** 0 = 通常、1 = 開発用ボタン、2 = 展示品ビューア */
+  debugLevel: number
 }
 
 export const defaultConfig: Readonly<Config> = {
@@ -48,6 +52,7 @@ export const defaultConfig: Readonly<Config> = {
   apiTimeoutMs: 800,
   seed: null,
   debug: false,
+  debugLevel: 0,
 }
 
 const DEGRADE_STEPS: readonly DegradeStep[] = ['postprocess', 'shadows', 'particles', 'resolution']
@@ -108,7 +113,13 @@ export function loadConfig(search: string): Readonly<Config> {
       }
       config.degradeOrder = valid
     } else if (key === 'debug') {
-      config.debug = raw === '' || raw === '1' || raw === 'true'
+      const level = raw === '' || raw === 'true' ? 1 : raw === 'false' ? 0 : Number(raw)
+      if (!Number.isInteger(level) || level < 0) {
+        console.warn(`[config] debug=${raw} は 0 以上の整数でないため無視`)
+        continue
+      }
+      config.debugLevel = level
+      config.debug = level >= 1
     }
   }
 

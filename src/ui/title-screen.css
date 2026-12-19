@@ -1,0 +1,121 @@
+.title-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  /* 背の低い横長画面ではカードがはみ出すので、スクロールで開始ボタンまで届かせる。
+     中央寄せはカードの margin: auto で行う（はみ出すと上端に寄り、上が切れない） */
+  overflow-y: auto;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(76, 49, 28, 0.4), transparent 58%),
+    rgba(12, 10, 8, 0.76);
+  color: #f1e8d4;
+  pointer-events: auto;
+}
+
+.title-card {
+  display: flex;
+  width: min(100%, 560px);
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(32px, 7vw, 64px) 24px;
+  border: 1px solid rgba(201, 164, 92, 0.65);
+  outline: 1px solid rgba(201, 164, 92, 0.24);
+  outline-offset: 7px;
+  background: linear-gradient(160deg, rgba(33, 25, 18, 0.94), rgba(15, 13, 11, 0.96));
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.55);
+  margin: auto;
+  text-align: center;
+}
+
+.title-emblem {
+  width: clamp(64px, 11vw, 88px);
+  margin-bottom: 20px;
+  fill: none;
+  stroke: #c9a45c;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.title-emblem circle {
+  fill: #c9a45c;
+}
+
+.title-kicker {
+  margin: 0 0 12px;
+  color: #c9a45c;
+  font: 600 10px/1.5 sans-serif;
+  letter-spacing: 0.3em;
+}
+
+.title-card h1 {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: #f1e8d4;
+  font: 500 clamp(42px, 9vw, 68px)/0.95 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.12em;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+}
+
+.title-card h1 span {
+  margin-top: 8px;
+  color: #c9a45c;
+  font-size: 0.68em;
+  letter-spacing: 0.32em;
+}
+
+.title-rule {
+  width: min(100%, 220px);
+  height: 1px;
+  margin: 26px 0 18px;
+  background: linear-gradient(90deg, transparent, #9b773f, transparent);
+}
+
+.title-caption {
+  margin: 0;
+  color: rgba(241, 232, 212, 0.78);
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  font-size: clamp(15px, 2.8vw, 19px);
+  letter-spacing: 0.12em;
+}
+
+.title-start {
+  display: flex;
+  min-width: 220px;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 36px;
+  padding: 13px 22px;
+  border: 1px solid #c9a45c;
+  background: #8c2820;
+  color: #fff7e8;
+  cursor: pointer;
+  font: 600 15px/1.4 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+  letter-spacing: 0.08em;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.title-start:hover {
+  transform: translateY(-2px);
+  background: #a33227;
+}
+
+.title-start:focus-visible {
+  outline: 2px solid #f1d28d;
+  outline-offset: 4px;
+}
+
+.title-start span {
+  color: #e6ca8b;
+  font-size: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-start {
+    transition: none;
+  }
+}

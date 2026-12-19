@@ -2,32 +2,35 @@
 // Three.js には触らず、イベントだけを見る。
 //
 // main.tsx からの使い方:
-//   <Ui bus={events} clock={clock} debug={config.debug} touch={(id) => game.touch(id)} reset={() => game.reset()} />
-import type { Clock, ExhibitId, GameEventBus } from '../contracts'
+//   <Ui bus={events} clock={clock} debug={config.debug} game={game} />
+import { useState } from 'react'
+import type { Clock, GameEventBus } from '../contracts'
+import type { GameFlow } from '../game'
 import { Broadcast } from './Broadcast'
 import { DevPanel } from './DevPanel'
 import { Progress } from './Progress'
+import { TitleScreen } from './TitleScreen'
 
-export function Ui({
-  bus,
-  clock,
-  debug,
-  touch,
-  reset,
-}: {
+export function Ui({ bus, clock, debug, game, onStartAttract }: {
   bus: GameEventBus
   clock: Clock
   debug: boolean
-  /** 開発用ボタンの「触る」が呼ぶ。本物のクリックと同じ game.touch を渡す */
-  touch: (id: ExhibitId) => void
-  /** 開発用ボタンの「呼び込みへ」が呼ぶ。game.reset を渡す */
-  reset: () => void
+  game: GameFlow
+  onStartAttract(): void
 }) {
+  const [showTitle, setShowTitle] = useState(true)
+
+  const startAttract = () => {
+    onStartAttract()
+    setShowTitle(false)
+  }
+
   return (
     <>
       <Broadcast bus={bus} />
       <Progress bus={bus} />
-      {debug && <DevPanel bus={bus} clock={clock} touch={touch} reset={reset} />}
+      {debug && !showTitle && <DevPanel bus={bus} clock={clock} game={game} />}
+      {showTitle && <TitleScreen onStart={startAttract} />}
     </>
   )
 }

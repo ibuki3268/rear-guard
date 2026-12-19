@@ -3,12 +3,17 @@ use strict;
 use warnings;
 use utf8;
 use IO::Socket::INET;
+use IO::Select;
 use JSON::PP;
 use FindBin qw($Bin);
+use Time::HiRes qw(time);
 
 my $root = $Bin;
 $root =~ s/[\\\/]api$//;
 my $port = $ENV{PORT} // 3000;
+my $max_header_bytes = 8192;
+my $max_request_body_bytes = 4096;
+my $request_timeout_sec = 5;
 
 my $json = JSON::PP->new->utf8->canonical;
 
@@ -99,6 +104,7 @@ sub serve_static {
     $path =~ s/\?.*$//;
     $path = '/' unless length $path;
     $path =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg;
+    return 0 if $path =~ /[\\:]/;
     my @parts = grep { length && $_ ne '.' } split '/', $path;
     return 0 if grep { $_ eq '..' } @parts;
 
@@ -124,7 +130,7 @@ sub serve_static {
 }
 
 my $server = IO::Socket::INET->new(
-    LocalAddr => '0.0.0.0',
+    LocalAddr => '127.0.0.1',
     LocalPort => $port,
     Listen => 10,
     Proto => 'tcp',
@@ -133,17 +139,39 @@ my $server = IO::Socket::INET->new(
 
 print "rear-guard API listening on http://127.0.0.1:$port\n";
 
-while (my $client = $server->accept) {
+CLIENT: while (my $client = $server->accept) {
     $client->autoflush(1);
+    my $selector = IO::Select->new($client);
+    my $read_deadline = time() + $request_timeout_sec;
     my $packet = '';
-    while ($packet !~ /\r\n\r\n/) {
+    my $header_end = -1;
+    while (($header_end = index($packet, "\r\n\r\n")) < 0) {
+        my $remaining = $read_deadline - time();
+        if ($remaining <= 0 || !$selector->can_read($remaining)) {
+            api_error($client, 400, 'REQUEST_TIMEOUT', 'Timed out reading request headers');
+            close $client;
+            next CLIENT;
+        }
         my $chunk = '';
-        my $read = sysread($client, $chunk, 8192);
-        last unless defined($read) && $read > 0;
+        my $read = sysread($client, $chunk, 1024);
+        if (!defined($read) || $read == 0) {
+            close $client;
+            next CLIENT;
+        }
         $packet .= $chunk;
+        if (length($packet) > $max_header_bytes && index($packet, "\r\n\r\n") < 0) {
+            api_error($client, 413, 'HEADERS_TOO_LARGE', 'Request headers are too large');
+            close $client;
+            next CLIENT;
+        }
     }
-    my ($head, $body) = split /\r\n\r\n/, $packet, 2;
-    $body //= '';
+    if ($header_end > $max_header_bytes) {
+        api_error($client, 413, 'HEADERS_TOO_LARGE', 'Request headers are too large');
+        close $client;
+        next CLIENT;
+    }
+    my $head = substr($packet, 0, $header_end);
+    my $body = substr($packet, $header_end + 4);
     my @request_lines = split /\r\n/, $head;
     my $request_line = shift @request_lines;
     next unless defined $request_line;
@@ -199,18 +227,26 @@ while (my $client = $server->accept) {
         if ($method ne 'POST') {
             api_error($client, 405, 'METHOD_NOT_ALLOWED', 'POST is required');
         } else {
-            my $length = $headers{'content-length'} // 0;
-            if ($length > 4096) {
+            my $length = $headers{'content-length'};
+            if (!defined($length) || $length !~ /\A\d+\z/) {
+                api_error($client, 400, 'INVALID_LENGTH', 'A valid Content-Length is required');
+            } elsif ($length > $max_request_body_bytes) {
                 api_error($client, 413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
             } else {
                 while (length($body) < $length) {
+                    my $remaining = $read_deadline - time();
+                    if ($remaining <= 0 || !$selector->can_read($remaining)) {
+                        last;
+                    }
                     my $chunk = '';
                     my $read = sysread($client, $chunk, $length - length($body));
                     last unless defined($read) && $read > 0;
                     $body .= $chunk;
                 }
-                my $input = eval { $json->decode($body) };
-                if ($@ || ref($input) ne 'HASH') {
+                my $input = length($body) == $length ? eval { $json->decode($body) } : undef;
+                if (!defined($input) && length($body) != $length) {
+                    api_error($client, 400, 'REQUEST_TIMEOUT', 'Timed out reading request body');
+                } elsif ($@ || ref($input) ne 'HASH') {
                     api_error($client, 400, 'INVALID_JSON', 'Request body must be JSON');
                 } elsif (!defined $input->{event}
                     || !defined $input->{anger}
@@ -232,12 +268,16 @@ while (my $client = $server->accept) {
                         );
                         $record{exhibit} = $input->{exhibit} if defined $input->{exhibit};
                         my $line = $json->encode(\%record);
-                        open my $log, '>>:raw', "$root/api/data/log.jsonl"
-                            or api_error($client, 500, 'LOG_WRITE_FAILED', 'Could not write play log');
-                        if (defined $log) {
-                            print {$log} $line, "\n";
-                            close $log;
-                            json_response($client, 200, { ok => JSON::PP::true });
+                        if (!open my $log, '>>:raw', "$root/api/data/log.jsonl") {
+                            api_error($client, 500, 'LOG_WRITE_FAILED', 'Could not write play log');
+                        } else {
+                            my $write_ok = print {$log} $line, "\n";
+                            my $close_ok = close $log;
+                            if (!$write_ok || !$close_ok) {
+                                api_error($client, 500, 'LOG_WRITE_FAILED', 'Could not write play log');
+                            } else {
+                                json_response($client, 200, { ok => JSON::PP::true });
+                            }
                         }
                     }
                 }

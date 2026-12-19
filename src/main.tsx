@@ -115,11 +115,13 @@ function createPlaceholderExhibit(
   }
 }
 
-// 配置は design.md §3：奥壁に壺、左壁に絵画、中央手前に像
+// 仮展示物を5つ置き、進捗表示・結果判定と ExhibitId を揃える
 const exhibits: Exhibit[] = [
   createPlaceholderExhibit('vase', 0xc8553d, new THREE.Vector3(-3.5, 0, -4.4), ctx),
   createPlaceholderExhibit('statue', 0xe0d6c3, new THREE.Vector3(0, 0, 0.8), ctx),
   createPlaceholderExhibit('aquarium', 0x3d7ac8, new THREE.Vector3(-7.2, 0, -0.6), ctx),
+  createPlaceholderExhibit('painting', 0x9b543c, new THREE.Vector3(7.2, 0, -0.6), ctx),
+  createPlaceholderExhibit('dino', 0xd8c6a5, new THREE.Vector3(3.5, 0, -4.4), ctx),
 ]
 for (const exhibit of exhibits) scene.add(exhibit.object)
 

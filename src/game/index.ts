@@ -8,7 +8,13 @@ import type {
 } from '../contracts'
 import { fetchLines, fetchSpecimen, postLog, type Line } from '../data/api'
 
-export const MVP_EXHIBIT_IDS: readonly ExhibitId[] = ['vase', 'statue', 'aquarium']
+export const ALL_EXHIBIT_IDS: readonly ExhibitId[] = [
+  'vase',
+  'statue',
+  'aquarium',
+  'painting',
+  'dino',
+]
 
 export interface GameFlow {
   readonly mode: Mode
@@ -122,16 +128,13 @@ export function createGameFlow(options: GameFlowOptions): GameFlow {
       }, config.apiTimeoutMs)
       broadcastFor(id)
 
-      if (MVP_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {
+      if (ALL_EXHIBIT_IDS.every((exhibitId) => touched.has(exhibitId))) {
         setMode(mode, 'result')
-        const seed = config.seed ?? 12345
-        void fetchSpecimen(seed, config.apiTimeoutMs).then(() => {
-          // 既存の GameEvents に合図が無いため、ここでは取得まで完結させる。
-          // 表示用の result:ready は contracts.ts に追加提案が必要。
-        })
-        bus.emit('broadcast', {
-          text: '本日の展示物です。ご案内を終了します。',
-          at: at(),
+        const seed = Math.floor(rng.next() * 0x100000000)
+        void fetchSpecimen(seed, config.apiTimeoutMs).then((specimen) => {
+          if (disposed || mode !== 'result') return
+          const text = trimLine(`本日の展示物は「${specimen.name}」です。`)
+          if (text) bus.emit('broadcast', { text, at: at() })
         })
       }
 

@@ -14,6 +14,10 @@ my $port = $ENV{PORT} // 3000;
 my $max_header_bytes = 8192;
 my $max_request_body_bytes = 4096;
 my $request_timeout_sec = 5;
+my %allowed_events = map { $_ => 1 } qw(
+    exhibit:touched exhibit:settled mode:changed anger:changed broadcast
+);
+my %allowed_exhibits = map { $_ => 1 } qw(vase statue aquarium painting dino);
 
 my $json = JSON::PP->new->utf8->canonical;
 
@@ -70,8 +74,10 @@ sub send_response {
         200 => 'OK',
         404 => 'Not Found',
         400 => 'Bad Request',
+        408 => 'Request Timeout',
         405 => 'Method Not Allowed',
         413 => 'Payload Too Large',
+        503 => 'Service Unavailable',
         500 => 'Internal Server Error',
     }->{$status} // 'Response';
     my $length = length($body);
@@ -139,7 +145,20 @@ my $server = IO::Socket::INET->new(
 
 print "rear-guard API listening on http://127.0.0.1:$port\n";
 
+$SIG{CHLD} = 'IGNORE';
 CLIENT: while (my $client = $server->accept) {
+    my $pid = fork();
+    if (!defined $pid) {
+        api_error($client, 503, 'SERVER_BUSY', 'Could not accept request');
+        close $client;
+        next CLIENT;
+    }
+    if ($pid) {
+        close $client;
+        next CLIENT;
+    }
+
+    close $server;
     $client->autoflush(1);
     my $selector = IO::Select->new($client);
     my $read_deadline = time() + $request_timeout_sec;
@@ -148,33 +167,36 @@ CLIENT: while (my $client = $server->accept) {
     while (($header_end = index($packet, "\r\n\r\n")) < 0) {
         my $remaining = $read_deadline - time();
         if ($remaining <= 0 || !$selector->can_read($remaining)) {
-            api_error($client, 400, 'REQUEST_TIMEOUT', 'Timed out reading request headers');
+            api_error($client, 408, 'REQUEST_TIMEOUT', 'Timed out reading request headers');
             close $client;
-            next CLIENT;
+            exit 0;
         }
         my $chunk = '';
         my $read = sysread($client, $chunk, 1024);
         if (!defined($read) || $read == 0) {
             close $client;
-            next CLIENT;
+            exit 0;
         }
         $packet .= $chunk;
         if (length($packet) > $max_header_bytes && index($packet, "\r\n\r\n") < 0) {
             api_error($client, 413, 'HEADERS_TOO_LARGE', 'Request headers are too large');
             close $client;
-            next CLIENT;
+            exit 0;
         }
     }
     if ($header_end > $max_header_bytes) {
         api_error($client, 413, 'HEADERS_TOO_LARGE', 'Request headers are too large');
         close $client;
-        next CLIENT;
+        exit 0;
     }
     my $head = substr($packet, 0, $header_end);
     my $body = substr($packet, $header_end + 4);
     my @request_lines = split /\r\n/, $head;
     my $request_line = shift @request_lines;
-    next unless defined $request_line;
+    unless (defined $request_line) {
+        close $client;
+        exit 0;
+    }
     my ($method, $target) = split /\s+/, $request_line;
     my %headers;
     for my $header (@request_lines) {
@@ -216,10 +238,13 @@ CLIENT: while (my $client = $server->accept) {
     } elsif ($path eq '/api/v1/specimen') {
         if ($method ne 'GET') {
             api_error($client, 405, 'METHOD_NOT_ALLOWED', 'GET is required');
+        } elsif (exists $params{seed}
+            && ($params{seed} !~ /\A\d+\z/
+                || length($params{seed}) > 10
+                || (length($params{seed}) == 10 && $params{seed} gt '4294967295'))) {
+            api_error($client, 400, 'INVALID_SEED', 'seed must be an unsigned 32-bit integer');
         } else {
-            my $seed = exists $params{seed} && $params{seed} =~ /\A\d+\z/
-                ? int($params{seed})
-                : 12345;
+            my $seed = exists $params{seed} ? int($params{seed}) : 12345;
             my $selected = $specimens->[$seed % scalar @$specimens];
             json_response($client, 200, $selected);
         }
@@ -245,20 +270,24 @@ CLIENT: while (my $client = $server->accept) {
                 }
                 my $input = length($body) == $length ? eval { $json->decode($body) } : undef;
                 if (!defined($input) && length($body) != $length) {
-                    api_error($client, 400, 'REQUEST_TIMEOUT', 'Timed out reading request body');
+                    api_error($client, 408, 'REQUEST_TIMEOUT', 'Timed out reading request body');
                 } elsif ($@ || ref($input) ne 'HASH') {
                     api_error($client, 400, 'INVALID_JSON', 'Request body must be JSON');
                 } elsif (!defined $input->{event}
+                    || ref($input->{event})
+                    || !$allowed_events{$input->{event}}
                     || !defined $input->{anger}
-                    || $input->{anger} !~ /\A\d+\z/
+                    || ref($input->{anger})
+                    || $input->{anger} !~ /\A[0-3]\z/
                     || !defined $input->{elapsed_ms}
+                    || ref($input->{elapsed_ms})
                     || $input->{elapsed_ms} !~ /\A\d+\z/) {
                     api_error($client, 400, 'INVALID_LOG', 'event, anger, and elapsed_ms are required');
                 } else {
-                    my $allowed_event = $input->{event} =~ /\A[A-Za-z0-9:_-]{1,64}\z/;
                     my $allowed_exhibit = !defined $input->{exhibit}
-                        || $input->{exhibit} =~ /\A[A-Za-z0-9_-]{1,32}\z/;
-                    if (!$allowed_event || !$allowed_exhibit) {
+                        || (!ref($input->{exhibit}) && $allowed_exhibits{$input->{exhibit}});
+                    my $requires_exhibit = $input->{event} eq 'exhibit:touched';
+                    if (!$allowed_exhibit || ($requires_exhibit && !defined $input->{exhibit})) {
                         api_error($client, 400, 'INVALID_LOG', 'Log fields are invalid');
                     } else {
                         my %record = (
@@ -283,10 +312,13 @@ CLIENT: while (my $client = $server->accept) {
                 }
             }
         }
+    } elsif ($path =~ m!\A/api(?:/|\z)!) {
+        api_error($client, 404, 'NOT_FOUND', 'Unknown API route');
     } elsif ($method eq 'GET' && serve_static($client, $path)) {
     } else {
         api_error($client, 404, 'NOT_FOUND', 'Unknown API route');
     }
 
     close $client;
+    exit 0;
 }

@@ -1,4 +1,4 @@
-import fallbackLines from './lines.json'
+import fallbackLines from '../../api/data/lines.json'
 
 export interface Line {
   tag: string

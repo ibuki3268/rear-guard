@@ -19,5 +19,19 @@
     "features": "来館者の動きを追い、くしゃみを再現する。",
     "diet": "静かな注目",
     "danger": 1
+  },
+  {
+    "name": "水槽の監視魚",
+    "scientificName": "Piscis speculator",
+    "features": "ガラス越しの指先を見つけると群れで集まる。",
+    "diet": "指さしと小さな波紋",
+    "danger": 2
+  },
+  {
+    "name": "額縁の鼻長伯爵",
+    "scientificName": "Comes nasutus",
+    "features": "注目を浴びるほど鼻が少しずつ伸びる。",
+    "diet": "視線と館内放送",
+    "danger": 2
   }
 ]

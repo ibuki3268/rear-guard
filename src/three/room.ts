@@ -395,11 +395,11 @@ export function createRoom(): Room {
   const beamH = 0.45
   const beamBottom = H - beamH
   const pillarParts: [THREE.BufferGeometry, THREE.Material, number][] = (() => {
-    // 付け根（台座・礎盤）と柱頭（皿板・頭板）は、ひと回り大きめ（約 1.3 倍）
-    const plinthH = 0.21
-    const baseH = 0.2
-    const abacusH = 0.18
-    const capitalH = 0.28
+    // 付け根（台座・礎盤）と柱頭（皿板・頭板）は、厚みはそのままで横にひと回り広め
+    const plinthH = 0.16
+    const baseH = 0.14
+    const abacusH = 0.14
+    const capitalH = 0.2
     const shaftBottom = plinthH + baseH
     const capitalBottom = beamBottom - abacusH - capitalH
     const shaftH = capitalBottom - shaftBottom

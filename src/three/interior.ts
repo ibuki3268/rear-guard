@@ -203,17 +203,20 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
     pilasterX.forEach((x, i) => pilasters.setMatrixAt(i, m4.makeTranslation(x, RELIEF_TOP / 2, 0.02 + PILASTER_D / 2)))
     pilasters.name = 'pilasters'
     group.add(pilasters)
+    // カーテン（厚手の布は窓の脇 o.half + 0.18 を中心に幅 0.6m）に埋まる付け柱には燭台を付けない
+    const inCurtain = (x: number) =>
+      !!curtains && sorted.some((o) => o.bottom > 0 && Math.abs(x - o.center) < o.half + 0.18 + 0.3 + 0.15)
     if (sconcesNear) {
       // 指定の位置に一番近い付け柱
       for (const want of sconcesNear) {
         let best: number | null = null
         for (const x of pilasterX) if (best === null || Math.abs(x - want) < Math.abs(best - want)) best = x
-        if (best !== null) sconceX.push({ group, x: best })
+        if (best !== null && !inCurtain(best)) sconceX.push({ group, x: best })
       }
     } else {
       // 燭台は1本おき（端の付け柱は避ける）
       pilasterX.forEach((x, i) => {
-        if (i % 2 === 1 && Math.abs(x) < half - 0.5) sconceX.push({ group, x })
+        if (i % 2 === 1 && Math.abs(x) < half - 0.5 && !inCurtain(x)) sconceX.push({ group, x })
       })
     }
 

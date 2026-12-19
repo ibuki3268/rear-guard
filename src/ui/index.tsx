@@ -6,11 +6,13 @@
 import type { Clock, GameEventBus } from '../contracts'
 import { Broadcast } from './Broadcast'
 import { DevPanel } from './DevPanel'
+import { Progress } from './Progress'
 
 export function Ui({ bus, clock, debug }: { bus: GameEventBus; clock: Clock; debug: boolean }) {
   return (
     <>
       <Broadcast bus={bus} />
+      <Progress bus={bus} />
       {debug && <DevPanel bus={bus} clock={clock} />}
     </>
   )

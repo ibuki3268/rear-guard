@@ -1,0 +1,147 @@
+/* 進捗（お触り記録）。博物館の解説札のような紙に、触った展示物へ赤い判子を押す */
+
+.pg {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 11em;
+  padding: 0.7em 0.9em 0.8em;
+  background: linear-gradient(#f1e8d4, #e6dabe);
+  border: 1px solid #8a6a2e;
+  outline: 1px solid rgba(138, 106, 46, 0.5);
+  outline-offset: 3px;
+  color: #2b2118;
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  font-size: clamp(13px, 1.1vw, 18px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.pg-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 0.35em;
+  margin-bottom: 0.35em;
+  border-bottom: 1px solid rgba(43, 33, 24, 0.35);
+}
+
+.pg-title {
+  font-size: 0.85em;
+  letter-spacing: 0.2em;
+}
+
+.pg-score {
+  font-size: 1.4em;
+  font-weight: 700;
+  animation: pg-bump 0.35s ease-out;
+}
+.pg-score small {
+  font-size: 0.6em;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.pg-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pg-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 1.9em;
+  color: rgba(43, 33, 24, 0.45);
+}
+
+.pg-item.pg-done {
+  color: #2b2118;
+}
+
+.pg-name {
+  flex: 1;
+}
+
+.pg-count {
+  margin-right: 2.2em;
+  font-size: 0.8em;
+  font-weight: 700;
+  color: #a3261b;
+  animation: pg-bump 0.3s ease-out;
+}
+
+/* 赤い判子。押された瞬間に大きく落ちてきて、少し傾いて止まる */
+.pg-stamp {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  margin-top: -0.8em;
+  border: 2px solid #c0281c;
+  border-radius: 50%;
+  color: #c0281c;
+  font-size: 0.95em;
+  font-weight: 900;
+  line-height: 1;
+  transform: rotate(-14deg);
+  opacity: 0.9;
+  animation: pg-stamp 0.32s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+/* 全部触ったら金の縁に変わる */
+.pg.pg-complete {
+  border-color: #b08a3e;
+  outline-color: #d9b24a;
+  box-shadow:
+    0 0 0 2px rgba(217, 178, 74, 0.5),
+    0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+.pg-done-all {
+  margin: 0.4em 0 0;
+  padding-top: 0.35em;
+  border-top: 1px solid rgba(43, 33, 24, 0.35);
+  color: #a3261b;
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-align: center;
+  animation: pg-bump 0.4s ease-out;
+}
+
+@keyframes pg-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(-30deg);
+  }
+  to {
+    opacity: 0.9;
+    transform: scale(1) rotate(-14deg);
+  }
+}
+
+@keyframes pg-bump {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-score,
+  .pg-count,
+  .pg-stamp,
+  .pg-done-all {
+    animation: none;
+  }
+}

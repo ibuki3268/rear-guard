@@ -401,7 +401,7 @@ export function createRoom(): Room {
   const beamH = 0.45
   const beamBottom = H - beamH
   const pillarParts: [THREE.BufferGeometry, THREE.Material, number][] = (() => {
-    // 付け根（台座・礎盤）と柱頭（皿板・頭板）は、厚みはそのままで横にひと回り広め
+    // 金の台座と柱頭（皿板・頭板）は、厚みはそのままで横にひと回り広め（付け根の円すいは元の大きさ）
     const plinthH = 0.16
     const baseH = 0.14
     const abacusH = 0.14
@@ -411,7 +411,7 @@ export function createRoom(): Room {
     const shaftH = capitalBottom - shaftBottom
     return [
       [rbox(1.0, plinthH, 1.0), mat.gilt, plinthH / 2],
-      [new THREE.CylinderGeometry(0.34, 0.5, baseH, 48), wood.pillar, plinthH + baseH / 2],
+      [new THREE.CylinderGeometry(0.34, 0.4, baseH, 48), wood.pillar, plinthH + baseH / 2],
       // わずかに上すぼまり（エンタシス風）
       [new THREE.CylinderGeometry(0.27, 0.3, shaftH, 48), wood.pillar, shaftBottom + shaftH / 2],
       [new THREE.CylinderGeometry(0.5, 0.28, capitalH, 48), wood.pillar, capitalBottom + capitalH / 2],

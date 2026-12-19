@@ -2284,12 +2284,15 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
           // 視点追従の斜め反射リボン
           float frontMask = smoothstep(0.5, 0.9, abs(N.z));
           float sCoord = vLocal.x * 0.72 + vLocal.y * 0.36 - V.x * 0.42;
-          float sheen1 = exp(-pow((sCoord + 0.25) / 0.14, 2.0)) * 0.1;
-          float sheen2 = exp(-pow((sCoord - 0.04) / 0.042, 2.0)) * 0.13;
+          float s1 = (sCoord + 0.25) / 0.14;
+          float s2 = (sCoord - 0.04) / 0.042;
+          float sheen1 = exp(-(s1 * s1)) * 0.1;
+          float sheen2 = exp(-(s2 * s2)) * 0.13;
           float sheen = (sheen1 + sheen2) * frontMask;
 
           // 水面のガラス際メニスカス線
-          float meniscus = exp(-pow((vLocal.y - uWaterLineLocalY) / 0.015, 2.0)) * 0.42;
+          float men = (vLocal.y - uWaterLineLocalY) / 0.015;
+          float meniscus = exp(-(men * men)) * 0.42;
 
           // タッチ地点から広がる二重の衝撃波リング
           float ripple = 0.0;
@@ -2297,8 +2300,10 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
             float d = length(vLocal.xy - uImpactLocal.xy);
             float r1 = uRippleTime * 1.45;
             float r2 = max(0.0, uRippleTime - 0.1) * 1.15;
-            float ring1 = exp(-pow((d - r1) / 0.032, 2.0)) * (1.0 - smoothstep(0.0, 1.15, uRippleTime));
-            float ring2 = exp(-pow((d - r2) / 0.022, 2.0)) * (1.0 - smoothstep(0.1, 1.25, uRippleTime));
+            float d1 = (d - r1) / 0.032;
+            float d2 = (d - r2) / 0.022;
+            float ring1 = exp(-(d1 * d1)) * (1.0 - smoothstep(0.0, 1.15, uRippleTime));
+            float ring2 = exp(-(d2 * d2)) * (1.0 - smoothstep(0.1, 1.25, uRippleTime));
             ripple = (ring1 + ring2 * 0.7) * 0.68;
           }
 
@@ -2446,7 +2451,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
     const targetAlarm = isCracked && reactionTimer > 0 ? (Math.sin(elapsed * 22) > 0 ? 1.0 : 0.15) : 0.0;
     currentAlarm = THREE.MathUtils.lerp(currentAlarm, targetAlarm, Math.min(1, safeDt * 18));
 
-    // 3. スカラー uniform 更新のみ（CPUループ＆bufferSubData ゼロ）
+    // 3. スカラー uniform 更新のみ（CPUループ＆bufferSubData ゼロ！）
     ledMat.uniforms.uAlarm.value = currentAlarm;
     backdropMat.uniforms.uTime.value = elapsed;
     backdropMat.uniforms.uAlarm.value = currentAlarm;

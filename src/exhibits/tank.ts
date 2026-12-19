@@ -1951,6 +1951,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
   const bubbleBase = track(new THREE.SphereGeometry(0.015, 10, 8));
   const bubbleInstGeo = track(new THREE.InstancedBufferGeometry());
   bubbleInstGeo.instanceCount = bubbleCount;
+  bubbleInstGeo.setIndex(bubbleBase.getIndex());
   bubbleInstGeo.setAttribute('position', bubbleBase.getAttribute('position'));
   bubbleInstGeo.setAttribute('normal', bubbleBase.getAttribute('normal'));
 
@@ -2011,7 +2012,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
         varying vec3 vWorldNormal;
         varying vec3 vWorldPos;
         varying float vVisible;
-        void main() 
+        void main() {
           float isLeak = step(1.5, aBubbleMeta.y);
           vVisible = mix(1.0, uCracked, isLeak);
 

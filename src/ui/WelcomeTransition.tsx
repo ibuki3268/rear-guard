@@ -2,8 +2,8 @@ import './welcome-transition.css'
 
 export function WelcomeTransition() {
   return (
-    <main className="welcome-transition" aria-live="polite">
+    <div className="welcome-transition" role="status">
       <p>それではお楽しみください</p>
-    </main>
+    </div>
   )
 }

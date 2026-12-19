@@ -25,8 +25,12 @@ const HOP_DELAY_MS = 2500
 /** 巻き戻りの長さ ms（marbleBust.ts の REWIND）。この間に触ってもくしゃみしない */
 const REWIND_MS = 1000
 
-/** 水滴の数（ふつう・木っ端みじん） */
+/** 水滴の数（ふつう・木っ端みじん）。ふつうのくしゃみは回数で増える（GROW_UNTIL・GROW_MAX） */
 const DROPS = { normal: 22, big: 36 }
+/** この回数で、ふつうのくしゃみの水滴が最大になる（effects/bursts.ts の ESCALATE_UNTIL と揃える） */
+const GROW_UNTIL = 5
+/** 最大のときの水滴・しぶきの数の倍率（1回目は 1） */
+const GROW_MAX = 1.6
 /** ピントの合わない大きな水のかたまりの数 */
 const BLOBS = { normal: 3, big: 5 }
 /** 大きな水のかたまりの大きさ px */
@@ -98,15 +102,18 @@ function makeDrops(rand: () => number, n: number, sizePx: readonly [number, numb
   })
 }
 
-function makeSplash(seq: number, delay: number, big: boolean, seed: number): Splash {
+function makeSplash(seq: number, delay: number, big: boolean, seed: number, count: number): Splash {
   const rand = seeded(seed)
   const kind = big ? 'big' : 'normal'
+  // 何度もくしゃみさせるほど、たくさん濡れる（木っ端みじんは最初から最大）
+  const level = big ? 0 : Math.min(1, Math.max(0, (count - 1) / (GROW_UNTIL - 1)))
+  const grow = 1 + (GROW_MAX - 1) * level
   return {
     seq,
     delay,
-    drops: makeDrops(rand, DROPS[kind], big ? [DROP_PX[0], DROP_PX[1] * 1.3] : DROP_PX, true),
+    drops: makeDrops(rand, Math.round(DROPS[kind] * grow), big ? [DROP_PX[0], DROP_PX[1] * 1.3] : DROP_PX, true),
     blobs: makeDrops(rand, BLOBS[kind], BLOB_PX, false),
-    specks: makeDrops(rand, SPECKS[kind], [3, 8], false),
+    specks: makeDrops(rand, Math.round(SPECKS[kind] * grow), [3, 8], false),
   }
 }
 
@@ -167,7 +174,7 @@ export function LensSplash({ bus }: { bus: GameEventBus }) {
         // 吸い込み中の6回目：同じ時刻に、木っ端みじんのしぶきで出し直す
         if (big && at >= shatteredUntil) {
           shatteredUntil = sneezeAt + REASSEMBLE_MS + REWIND_MS
-          show(makeSplash(++seq, sneezeAt - at, true, at ^ (count * 0x9e3779b1)), true)
+          show(makeSplash(++seq, sneezeAt - at, true, at ^ (count * 0x9e3779b1), count), true)
         }
         return
       }
@@ -181,7 +188,7 @@ export function LensSplash({ bus }: { bus: GameEventBus }) {
       const delay = big ? SHATTER_INHALE_MS : INHALE_MS
       sneezeAt = at + delay
       if (big) shatteredUntil = sneezeAt + REASSEMBLE_MS + REWIND_MS
-      show(makeSplash(++seq, delay, big, at ^ (count * 0x9e3779b1)), false)
+      show(makeSplash(++seq, delay, big, at ^ (count * 0x9e3779b1), count), false)
     })
 
     // 呼び込みに戻ると像はすぐ元に戻る

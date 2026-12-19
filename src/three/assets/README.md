@@ -10,7 +10,8 @@
 | wood/ | Lacquered Cherry Wood（1m 四方） | https://polyhaven.com/a/lacquered_cherry_wood | シャンデリアの付け根（天井の円盤） |
 | fabric/ | Curly Teddy Checkered（0.56m × 0.47m） | https://polyhaven.com/a/curly_teddy_checkered | 部屋いっぱいの床のカーペット。元の色（チェック柄）は使わず、起毛の陰影（`*_ao_*`）を色に使って赤く染める |
 | fabric/ | Curly Teddy Natural（0.34m 四方） | https://polyhaven.com/a/curly_teddy_natural | 中央の通路の絨毯。素材の色のまま |
-| wood/ | Dark Wood（2m 四方） | https://polyhaven.com/a/dark_wood | 扉の枠と、扉の上の扇窓のアーチ・要石 |
+| stone/ | Seaside Rock 1（2m 四方） | https://polyhaven.com/a/seaside_rock | 扉の上の扇窓の石のアーチと要石 |
+| wood/ | Dark Wood（2m 四方） | https://polyhaven.com/a/dark_wood | 扉の扉板と鏡板（濃い色に補正） |
 | chandelier/ | Chandelier 03（幅 0.78m × 高さ 1.04m） | https://polyhaven.com/a/Chandelier_03 | シャンデリア（glTF） |
 
 - `*_diff_*`：色、`*_ao_*`：細かいくぼみの陰影、`*_nor_gl_*`：凹凸（法線マップ、OpenGL 形式）、`*_rough_*`：つやの無さ、`*_arm_*`：金属らしさとつや

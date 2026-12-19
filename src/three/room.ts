@@ -357,7 +357,8 @@ export function createRoom(): Room {
   const interior = createInterior({
     ceilingY: H,
     walls: [
-      { group: walls.back, length: ROOM.width, openings: [doorOpening] },
+      // 奥の壁の燭台は、ドアから2本目の付け柱に左右1つずつ（ドアを挟んで対称）
+      { group: walls.back, length: ROOM.width, openings: [doorOpening], sconcesNear: [-3.5, 3.5] },
       { group: walls.front, length: ROOM.width, openings: [] },
       { group: walls.left, length: ROOM.depth, openings: [] },
       // 右壁のローカル x はワールドの +z 方向

@@ -29,6 +29,11 @@ export interface WallSpec {
   readonly openings: readonly WallOpening[]
   /** この壁に窓のカーテンを掛けるか */
   readonly curtains?: boolean
+  /**
+   * 燭台を付けたい位置（壁のローカル x）。それぞれ、いちばん近い付け柱に付ける。
+   * 省略すると、付け柱に1本おき（端の付け柱は避ける）
+   */
+  readonly sconcesNear?: readonly number[]
 }
 
 // ---- 寸法（m） -----------------------------------------------------------------
@@ -146,7 +151,7 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
   for (const spec of options.walls) buildWall(spec)
 
   // ---- 壁1面 ----
-  function buildWall({ group, length, openings, curtains }: WallSpec): void {
+  function buildWall({ group, length, openings, curtains, sconcesNear }: WallSpec): void {
     const half = length / 2
     const sorted = [...openings].sort((a, b) => a.center - b.center)
 
@@ -198,10 +203,19 @@ export function createInterior(options: { walls: readonly WallSpec[]; ceilingY: 
     pilasterX.forEach((x, i) => pilasters.setMatrixAt(i, m4.makeTranslation(x, RELIEF_TOP / 2, 0.02 + PILASTER_D / 2)))
     pilasters.name = 'pilasters'
     group.add(pilasters)
-    // 燭台は1本おき（端の付け柱は避ける）
-    pilasterX.forEach((x, i) => {
-      if (i % 2 === 1 && Math.abs(x) < half - 0.5) sconceX.push({ group, x })
-    })
+    if (sconcesNear) {
+      // 指定の位置に一番近い付け柱
+      for (const want of sconcesNear) {
+        let best: number | null = null
+        for (const x of pilasterX) if (best === null || Math.abs(x - want) < Math.abs(best - want)) best = x
+        if (best !== null) sconceX.push({ group, x: best })
+      }
+    } else {
+      // 燭台は1本おき（端の付け柱は避ける）
+      pilasterX.forEach((x, i) => {
+        if (i % 2 === 1 && Math.abs(x) < half - 0.5) sconceX.push({ group, x })
+      })
+    }
 
     // 歯飾り：蛇腹の下に小さな木の歯を並べる
     const dentilCount = Math.floor(length / DENTIL_STEP)

@@ -22,6 +22,7 @@ import { createTankExhibit } from './exhibits/tank'
 import { createVaseExhibit } from './exhibits/vase'
 import { createCameraRig } from './three/cameraRig'
 import { createPointerInput } from './three/input'
+import { createQualityGovernor } from './three/quality'
 import { createRoom } from './three/room'
 import { createGameFlow } from './game'
 import { Ui } from './ui'
@@ -67,7 +68,9 @@ document.body.append(uiRoot) // stage より上に重ねる
 // ---- Three.js の世界（React の外） -------------------------------------------
 
 const renderer = new THREE.WebGLRenderer({ antialias: true })
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+/** 落とす前の解像度の倍率。重いときは quality.ts がここから下げる */
+const basePixelRatio = Math.min(window.devicePixelRatio, 2)
+renderer.setPixelRatio(basePixelRatio)
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = config.exposure
 renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -151,6 +154,14 @@ const effects = createEffects({
     const e = exhibits.find((x) => x.id === id)
     return e ? focusPoint(e) : null
   },
+})
+
+// 重いときだけ、config.degradeOrder の順に粒子・解像度を落とす（速い PC では何もしない）
+const quality = createQualityGovernor({
+  order: config.degradeOrder,
+  basePixelRatio,
+  setPixelRatio: (ratio) => renderer.setPixelRatio(ratio),
+  setParticlesEnabled: (enabled) => effects.setParticlesEnabled(enabled),
 })
 
 // 触ったとき：回数を数え、カメラが寄って揺れ、展示物が反応し、イベントを流す
@@ -251,6 +262,7 @@ renderer.setAnimationLoop(() => {
     }
   }
   effects.update(dt, elapsed)
+  quality.update(dt)
   renderer.render(scene, camera)
 })
 

@@ -217,3 +217,175 @@ export function createGlowTexture(): THREE.CanvasTexture {
   texture.wrapT = THREE.ClampToEdgeWrapping
   return texture
 }
+
+// ---- 絨毯の金の模様（型） -------------------------------------------------------------
+
+/**
+ * 中央の通路の絨毯に重ねる金の模様の「型」。白い所（不透明度）が金色になる。
+ * 絨毯全体を1枚で覆う（繰り返さない）。width・length は絨毯の大きさ m
+ * - ふち：ひし形の透かしを連ねた太い帯と、内側の細い線 2 本
+ * - 四隅：花の飾り
+ * - 中央：大きなメダリオンと、前後の小さなメダリオン。つる草の線でつなぐ
+ * - 地：小さな四つ星をひし形の格子に散らす
+ */
+export function createRunnerPatternTexture(width: number, length: number): THREE.CanvasTexture {
+  const ppm = 220 // 1m あたりの画素
+  const w = Math.round(width * ppm)
+  const h = Math.round(length * ppm)
+  const [c, ctx] = canvas(w, h)
+  const m = (v: number) => v * ppm
+  ctx.clearRect(0, 0, w, h)
+  ctx.fillStyle = '#fff'
+  ctx.strokeStyle = '#fff'
+  ctx.lineCap = 'round'
+
+  // ---- ふち ----
+  const outer = m(0.08)
+  const band = m(0.17)
+  ctx.fillRect(outer, outer, w - outer * 2, band)
+  ctx.fillRect(outer, h - outer - band, w - outer * 2, band)
+  ctx.fillRect(outer, outer, band, h - outer * 2)
+  ctx.fillRect(w - outer - band, outer, band, h - outer * 2)
+  // 帯の中にひし形の透かし（抜く）
+  ctx.globalCompositeOperation = 'destination-out'
+  const step = m(0.16)
+  const diamond = (x: number, y: number, r: number) => {
+    ctx.beginPath()
+    ctx.moveTo(x, y - r)
+    ctx.lineTo(x + r, y)
+    ctx.lineTo(x, y + r)
+    ctx.lineTo(x - r, y)
+    ctx.closePath()
+    ctx.fill()
+  }
+  const mid = outer + band / 2
+  const r = band * 0.3
+  for (let x = mid + step; x < w - mid - step / 2; x += step) {
+    diamond(x, mid, r)
+    diamond(x, h - mid, r)
+  }
+  for (let y = mid + step; y < h - mid - step / 2; y += step) {
+    diamond(mid, y, r)
+    diamond(w - mid, y, r)
+  }
+  ctx.globalCompositeOperation = 'source-over'
+  // 内側の細い線 2 本
+  for (const [inset, lw] of [
+    [0.32, 5],
+    [0.37, 2.5],
+  ] as const) {
+    ctx.lineWidth = lw
+    ctx.strokeRect(m(inset), m(inset), w - m(inset) * 2, h - m(inset) * 2)
+  }
+
+  // ---- 花の飾り（四隅・メダリオンに使う） ----
+  const flower = (x: number, y: number, size: number, petals: number) => {
+    for (let k = 0; k < petals; k++) {
+      const a = (k / petals) * Math.PI * 2
+      ctx.beginPath()
+      ctx.ellipse(x + Math.cos(a) * size * 0.55, y + Math.sin(a) * size * 0.55, size * 0.45, size * 0.18, a, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.beginPath()
+    ctx.arc(x, y, size * 0.18, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const corner = m(0.52)
+  for (const [x, y] of [
+    [corner, corner],
+    [w - corner, corner],
+    [corner, h - corner],
+    [w - corner, h - corner],
+  ]) {
+    flower(x, y, m(0.13), 8)
+  }
+
+  // ---- 中央のメダリオン ----
+  const medallion = (cy: number, scale: number) => {
+    const rx = m(0.62) * scale
+    const ry = m(0.85) * scale
+    ctx.lineWidth = 6 * scale
+    ctx.beginPath()
+    ctx.ellipse(w / 2, cy, rx, ry, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.lineWidth = 2.5 * scale
+    ctx.beginPath()
+    ctx.ellipse(w / 2, cy, rx * 0.88, ry * 0.88, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    // 輪の外側の小さな飾り
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2
+      diamond(w / 2 + Math.cos(a) * rx * 1.08, cy + Math.sin(a) * ry * 1.08, 7 * scale)
+    }
+    // 内側：放射状の花びらと、中心の花
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2
+      ctx.beginPath()
+      ctx.ellipse(
+        w / 2 + Math.cos(a) * rx * 0.48,
+        cy + Math.sin(a) * ry * 0.48,
+        rx * 0.26,
+        rx * 0.08,
+        Math.atan2(Math.sin(a) * ry, Math.cos(a) * rx),
+        0,
+        Math.PI * 2,
+      )
+      ctx.fill()
+    }
+    ctx.lineWidth = 3 * scale
+    ctx.beginPath()
+    ctx.ellipse(w / 2, cy, rx * 0.25, ry * 0.25, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    flower(w / 2, cy, rx * 0.2, 8)
+  }
+  const cy = h / 2
+  const side = m(2.3)
+  medallion(cy, 1)
+  medallion(cy - side, 0.55)
+  medallion(cy + side, 0.55)
+  // つる草の線：メダリオンどうしを波打つ線でつなぐ
+  ctx.lineWidth = 3
+  for (const dir of [-1, 1]) {
+    const from = cy + dir * m(0.95)
+    const to = cy + dir * (side - m(0.5))
+    for (const phase of [0, Math.PI]) {
+      ctx.beginPath()
+      for (let i = 0; i <= 40; i++) {
+        const t = i / 40
+        const y = from + (to - from) * t
+        const x = w / 2 + Math.sin(t * Math.PI * 3 + phase) * m(0.1)
+        if (i === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
+      ctx.stroke()
+    }
+  }
+
+  // ---- 地の四つ星（メダリオンとつる草のまわりは避ける） ----
+  const star = (x: number, y: number, s: number) => {
+    ctx.beginPath()
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2
+      const rr = k % 2 === 0 ? s : s * 0.3
+      ctx.lineTo(x + Math.sin(a) * rr, y - Math.cos(a) * rr)
+    }
+    ctx.closePath()
+    ctx.fill()
+  }
+  const grid = m(0.42)
+  const left = m(0.55)
+  for (let gy = m(0.6), row = 0; gy < h - m(0.55); gy += grid / 2, row++) {
+    for (let gx = left + (row % 2) * (grid / 2); gx < w - left + 1; gx += grid) {
+      const nearCenter = Math.abs(gx - w / 2) < m(0.3)
+      const nearMedallion =
+        Math.abs(gy - cy) < m(1.0) || Math.abs(gy - (cy - side)) < m(0.6) || Math.abs(gy - (cy + side)) < m(0.6)
+      if (nearCenter || (nearMedallion && Math.abs(gx - w / 2) < m(0.75))) continue
+      star(gx, gy, m(0.035))
+    }
+  }
+
+  const texture = toTexture(c, false)
+  texture.wrapS = THREE.ClampToEdgeWrapping
+  texture.wrapT = THREE.ClampToEdgeWrapping
+  return texture
+}

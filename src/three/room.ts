@@ -395,20 +395,21 @@ export function createRoom(): Room {
   const beamH = 0.45
   const beamBottom = H - beamH
   const pillarParts: [THREE.BufferGeometry, THREE.Material, number][] = (() => {
-    const plinthH = 0.16
-    const baseH = 0.14
-    const abacusH = 0.14
-    const capitalH = 0.2
+    // 付け根（台座・礎盤）と柱頭（皿板・頭板）は、ひと回り大きめ（約 1.3 倍）
+    const plinthH = 0.21
+    const baseH = 0.2
+    const abacusH = 0.18
+    const capitalH = 0.28
     const shaftBottom = plinthH + baseH
     const capitalBottom = beamBottom - abacusH - capitalH
     const shaftH = capitalBottom - shaftBottom
     return [
-      [rbox(0.78, plinthH, 0.78), mat.gilt, plinthH / 2],
-      [new THREE.CylinderGeometry(0.34, 0.4, baseH, 48), wood.pillar, plinthH + baseH / 2],
+      [rbox(1.0, plinthH, 1.0), mat.gilt, plinthH / 2],
+      [new THREE.CylinderGeometry(0.34, 0.5, baseH, 48), wood.pillar, plinthH + baseH / 2],
       // わずかに上すぼまり（エンタシス風）
       [new THREE.CylinderGeometry(0.27, 0.3, shaftH, 48), wood.pillar, shaftBottom + shaftH / 2],
-      [new THREE.CylinderGeometry(0.4, 0.28, capitalH, 48), wood.pillar, capitalBottom + capitalH / 2],
-      [rbox(0.82, abacusH, 0.82), mat.gilt, beamBottom - abacusH / 2],
+      [new THREE.CylinderGeometry(0.5, 0.28, capitalH, 48), wood.pillar, capitalBottom + capitalH / 2],
+      [rbox(1.04, abacusH, 1.04), mat.gilt, beamBottom - abacusH / 2],
     ]
   })()
 

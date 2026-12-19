@@ -14,14 +14,17 @@ const H = ROOM.height
 
 /** 柱の位置（x, z）。手前の列は展示物を半分隠す「覗く」角度を作る */
 export const PILLARS: readonly (readonly [number, number])[] = [
-  [-4.6, -2.6],
-  [4.6, -2.6],
-  [-4.6, 1.6],
-  [4.6, 1.6],
+  [-4.6, -1.8],
+  [4.6, -1.8],
+  [-4.6, 2.4],
+  [4.6, 2.4],
 ]
 
-/** 右壁のアーチ窓の中心（ワールド z）。水槽をこの間に置いて窓光を受けさせる */
-export const WINDOW_Z: readonly number[] = [-3.9, 3.1]
+/**
+ * 右壁のアーチ窓の中心（ワールド z）。水槽をこの間に置いて窓光を受けさせる。
+ * 手前の窓は右の柱2本のちょうど間にあり、光が柱の間の床に落ちる。光の筋は柱に当たらない
+ */
+export const WINDOW_Z: readonly number[] = [-3.9, 0.3]
 /** アーチ窓の寸法（幅・長方形部分の高さ・下端の高さ） */
 export const WINDOW_SIZE = { width: 1.4, rectH: 1.8, sillY: 1.2 } as const
 
@@ -36,7 +39,7 @@ export const EXHIBIT_LAYOUT: Readonly<
   dino: { position: [3.5, 0, -4.4], focus: [3.5, 1.1, -4.4] },
   statue: { position: [0, 0, 0.8], focus: [0, 1.1, 0.8] },
   painting: { position: [-7.2, 0, -0.6], focus: [-7.2, 1.7, -0.6] },
-  aquarium: { position: [7.0, 0, -0.5], focus: [7.0, 1.0, -0.5] },
+  aquarium: { position: [7.0, 0, -1.8], focus: [7.0, 1.0, -1.8] },
 }
 
 /** スポットライトの取り付け位置。展示物の真上より少し手前（客側）から当てて、正面を明るくする */
@@ -45,7 +48,7 @@ const SPOT_FROM: Readonly<Record<ExhibitId, readonly [number, number, number]>> 
   dino: [3.2, 4.75, -2.9],
   statue: [0, 4.75, 2.0],
   painting: [-5.6, 4.75, -0.6],
-  aquarium: [5.4, 4.75, -0.5],
+  aquarium: [5.4, 4.75, -1.8],
 }
 
 /** 展示物のスポットライト（取り付け位置 → 照らす点）。埃を円錐の中で光らせるとき（src/effects/）にも使う */

@@ -6,9 +6,9 @@ type EscapeState = GameEvents['escape:changed']
 
 const EXHIBIT_NAMES: Readonly<Record<string, string>> = {
   vase: '壺',
-  statue: '像',
+  statue: 'お触り記録像',
   aquarium: '水槽',
-  painting: '名画',
+  painting: '額縁の鼻長伯爵',
   dino: '恐竜の骨',
 }
 

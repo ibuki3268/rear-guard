@@ -295,11 +295,11 @@ function makeSprite(layer: Layer): HTMLCanvasElement {
   } else {
     g.fillStyle = 'rgba(215,232,255,0.07)'
     g.fillRect(0, 0, S, S)
-    ellipse(0.5, 0.08, 0.35, 0.175, [
+    ellipse(0.5, 0.08, 0.7, 0.35, [
       [0, 'rgba(10,15,25,0.35)'],
       [1, 'rgba(10,15,25,0)'],
     ])
-    ellipse(0.5, 0.88, 0.3, 0.15, [
+    ellipse(0.5, 0.88, 0.6, 0.3, [
       [0, 'rgba(255,255,255,0.4)'],
       [1, 'rgba(255,255,255,0)'],
     ])
@@ -310,9 +310,9 @@ function makeSprite(layer: Layer): HTMLCanvasElement {
     ])
   }
 
-  // 丸く切り抜く。ふちは少しぼかして、シャボン玉のような輪にしない（かたまりは大きくぼかす）
+  // 丸く切り抜く（前の CSS の border-radius と同じく、ふちはほぼくっきり）。かたまりだけは大きくぼかす
   g.globalCompositeOperation = 'destination-in'
-  const soft = layer === 'blobs' ? [0.25, 0.5] : [0.44, 0.5]
+  const soft = layer === 'blobs' ? [0.25, 0.5] : [0.48, 0.5]
   radial(0.5, 0.5, soft[1], [
     [0, '#000'],
     [soft[0] / soft[1], '#000'],

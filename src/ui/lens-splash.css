@@ -1,16 +1,11 @@
 /* くしゃみでカメラが濡れる（LensSplash.tsx）。
-   時刻は要素ごとの変数で渡す：--hit 当たる、--hold 垂れ始める・乾き始める、--dry 乾く長さ、--slide 垂れる距離 */
+   霧は CSS のアニメーション（--hit で当たる時刻を渡す）。水滴の動きは LensSplash.tsx が毎フレーム計算する */
 
 .ls-wrap {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-}
-
-.ls-splash {
-  position: absolute;
-  inset: 0;
 }
 
 /* 当たった瞬間、画面全体が白くかすむ。真ん中ほど濃い */
@@ -28,37 +23,6 @@
   0% { opacity: 0; }
   6% { opacity: 1; }
   100% { opacity: 0; }
-}
-
-/* 水滴の位置・垂れ・乾き */
-.ls-drop {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  opacity: 0;
-  animation:
-    ls-appear 1ms linear var(--hit) forwards,
-    ls-dry var(--dry) ease-in var(--hold) forwards;
-}
-
-.ls-drop.ls-slides {
-  animation:
-    ls-appear 1ms linear var(--hit) forwards,
-    ls-slide calc(var(--dry) * 1.4) cubic-bezier(0.5, 0, 0.9, 0.6) var(--hold) forwards,
-    ls-dry var(--dry) ease-in calc(var(--hold) + var(--dry) * 0.4) forwards;
-}
-
-@keyframes ls-appear {
-  to { opacity: 1; }
-}
-
-@keyframes ls-dry {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-@keyframes ls-slide {
-  from { transform: translate(-50%, -50%); }
-  to { transform: translate(-50%, calc(-50% + var(--slide))) scaleY(1.25); }
 }
 
 /* 後ろをぼかす膜。画面全体に1枚ずつ置き、型（mask）は LensSplash.tsx が毎フレーム水滴の形に作る。
@@ -80,37 +44,10 @@
   backdrop-filter: blur(8px) brightness(1.2) saturate(1.15);
 }
 
-/* 水滴の光り方。下のふちに細い光（光が回り込む）、上のふちに薄い影。
-   ふちの外側はぼかして、シャボン玉のような輪にしない。後ろのぼかしは .ls-refract が受け持つ */
-.ls-bead {
+/* 水滴の光り方。全部の水滴を1枚に描く（絵は LensSplash.tsx の makeSprite） */
+.ls-beads {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: 50% 50% 47% 53% / 52% 54% 46% 48%;
-  background:
-    radial-gradient(circle at 36% 30%, rgba(255, 255, 255, 0.85) 0 5%, rgba(255, 255, 255, 0) 13%),
-    radial-gradient(ellipse 60% 30% at 50% 88%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 100%),
-    radial-gradient(ellipse 70% 35% at 50% 8%, rgba(10, 15, 25, 0.35), rgba(10, 15, 25, 0) 100%),
-    rgba(215, 232, 255, 0.07);
-  box-shadow: inset 0 -1px 2px rgba(255, 255, 255, 0.35);
-  mask-image: radial-gradient(circle at 50% 50%, #000 74%, transparent 84%);
-  transform: scale(0);
-  animation: ls-hit 0.16s cubic-bezier(0.2, 1.6, 0.4, 1) var(--hit) forwards;
-}
-
-/* ピントの合わない大きな水のかたまり。レンズのすぐ手前に付いた水 */
-.ls-blob .ls-bead {
-  background: radial-gradient(circle at 45% 40%, rgba(225, 238, 255, 0.16), rgba(225, 238, 255, 0.04) 70%);
-  box-shadow: none;
-  mask-image: radial-gradient(circle at 50% 50%, #000 35%, transparent 70%);
-}
-
-/* 細かいしぶきは影なしで、少しだけ */
-.ls-speck .ls-bead {
-  box-shadow: none;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.9) 0 15%, rgba(220, 235, 255, 0.25) 60%);
-}
-
-@keyframes ls-hit {
-  0% { transform: scale(0); }
-  100% { transform: scale(1); }
 }

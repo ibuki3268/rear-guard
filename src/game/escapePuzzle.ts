@@ -36,7 +36,7 @@ const ESCAPE_EXHIBITS: readonly EscapeExhibit[] = [
   {
     id: 'statue',
     specimen: {
-      name: 'お触り記録像',
+      name: '鼻垂れ像',
       scientificName: 'Statua tactilis',
       features: '来館者の動きを追い、くしゃみを再現する。',
       diet: '静かな注目',
@@ -60,9 +60,9 @@ const ESCAPE_EXHIBITS: readonly EscapeExhibit[] = [
   {
     id: 'painting',
     specimen: {
-      name: '額縁の鼻長伯爵',
+      name: '額縁の孤島',
       scientificName: 'Comes nasutus',
-      features: '注目を浴びるほど鼻が少しずつ伸びる。',
+      features: '注目を浴びるほど孤島は貴方を引き寄せる。',
       diet: '視線と館内放送',
       danger: 2,
     },

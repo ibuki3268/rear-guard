@@ -951,6 +951,8 @@ const FISH_VERTEX_TRANSFORM = /* glsl */ `
   varying float vPart;
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
+  // 水槽の中の座標（霧の計算用）。vWorldPos は水槽を部屋に置いた位置・向き（modelMatrix）を掛けた値
+  varying vec3 vLocalPos;
 
   float approxFloorY(float x, float z) {
     float backSlope = ((0.475 - z) / 0.95) * 0.12;
@@ -1786,12 +1788,14 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
           float wiggle = sin(uSwimWavePhase + aMeta.y - bodyT * 4.4);
           p.z += wiggle * (0.008 + uGather * 0.016) * pow(bodyT, 1.65) * 3.0 * aMeta.w;
 
-          vec3 wp = pos0 + fwd * p.x + upBank * p.y + rightBank * p.z;
-          vec3 wn = normalize(fwd * n.x + upBank * n.y + rightBank * n.z);
+          vec3 lp = pos0 + fwd * p.x + upBank * p.y + rightBank * p.z;
+          vec3 ln = normalize(fwd * n.x + upBank * n.y + rightBank * n.z);
 
-          vWorldPos = wp;
-          vWorldNormal = wn;
-          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+          vLocalPos = lp;
+          vec4 wp = modelMatrix * vec4(lp, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize((modelMatrix * vec4(ln, 0.0)).xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `
@@ -1805,6 +1809,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
         varying vec3 vEyeLocal;
         varying vec3 vWorldPos;
         varying vec3 vWorldNormal;
+        varying vec3 vLocalPos;
 
         void main() {
           vec3 N = normalize(vWorldNormal);
@@ -1845,7 +1850,7 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
             col = mix(col, vec3(1.0, 0.35, 0.14), uGather * 0.2);
           }
 
-          float fog = smoothstep(0.0, 1.0, (0.475 - vWorldPos.z) / uDepth) * 0.3;
+          float fog = smoothstep(0.0, 1.0, (0.475 - vLocalPos.z) / uDepth) * 0.3;
           vec3 fogCol = mix(vec3(0.05, 0.28, 0.44), vec3(0.28, 0.05, 0.05), uAlarm * 0.75);
           col = mix(col, fogCol, fog);
           col = mix(col, col * vec3(1.3, 0.56, 0.48), uAlarm * 0.45);
@@ -1907,10 +1912,12 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
             p.z += wiggle * (0.008 + uGather * 0.016) * pow(bodyT, 1.65) * 3.0 * aMeta.w;
           }
 
-          vec3 wp = pos0 + fwd * p.x + upBank * p.y + rightBank * p.z;
-          vWorldPos = wp;
-          vWorldNormal = normalize(fwd * n.x + upBank * n.y + rightBank * n.z);
-          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+          vec3 lp = pos0 + fwd * p.x + upBank * p.y + rightBank * p.z;
+          vLocalPos = lp;
+          vec4 wp = modelMatrix * vec4(lp, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize((modelMatrix * vec4(fwd * n.x + upBank * n.y + rightBank * n.z, 0.0)).xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `
@@ -2027,10 +2034,10 @@ export function createTankExhibit(options: TankOptions = {}): TankExhibit {
             aBubbleData.y + cos(uElapsed * 2.1 + aBubbleData.w) * wobble * 0.65
           );
           float sc = aBubbleMeta.x * (0.85 + ratio * 0.45 + uGather * 0.22) * vVisible;
-          vec3 wp = center + position * sc;
-          vWorldPos = wp;
-          vWorldNormal = normalize(normal);
-          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+          vec4 wp = modelMatrix * vec4(center + position * sc, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `

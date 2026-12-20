@@ -62,7 +62,7 @@ const ESCAPE_EXHIBITS: readonly EscapeExhibit[] = [
     specimen: {
       name: '額縁の孤島',
       scientificName: 'Comes nasutus',
-      features: '注目を浴びるほど鼻が少しずつ伸びる。',
+      features: '注目を浴びるほど孤島は貴方を引き寄せる。',
       diet: '視線と館内放送',
       danger: 2,
     },
